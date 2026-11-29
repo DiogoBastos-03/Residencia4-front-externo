@@ -1,5 +1,5 @@
 import { createStore } from '@/shared/lib';
-import { checklistMock, exigenciasSemEnvioAnterior } from './checklistMock';
+import { vinculosWorkflow, chaveDocumento, exigenciasSemEnvioAnterior } from './checklistMock';
 
 type Recebimento = {
   workflowSubmissionId: string;
@@ -27,19 +27,21 @@ function aguardarResposta() {
   return new Promise<void>((resolve) => setTimeout(resolve, 400));
 }
 
-function registrarRecebimento(definitionId: string, documentSubmissionId: string) {
-  enviosChecklistStore.set((atuais) => new Map(atuais).set(definitionId, { documentSubmissionId, situacao: null }));
+function registrarRecebimento(chave: string, documentSubmissionId: string) {
+  enviosChecklistStore.set((atuais) => new Map(atuais).set(chave, { documentSubmissionId, situacao: null }));
 }
 
 /** POST /api/v1/submissions */
-export async function postarPrimeiroEnvio(dados: FormData, falhar = false): Promise<{ status: 201; body: Recebimento }> {
+export async function postarPrimeiroEnvio(vinculoId: string, dados: FormData, falhar = false): Promise<{ status: 201; body: Recebimento }> {
   const arquivo = dados.get('File');
   const definitionId = dados.get('DocumentDefinitionId');
   await aguardarResposta();
 
+  const vinculo = vinculosWorkflow.find((v) => v.id === vinculoId);
+  const item = vinculo?.itens.find((i) => i.documentDefinitionId === definitionId);
   const envios = enviosChecklistStore.get();
   if (falhar || !(arquivo instanceof File) || typeof definitionId !== 'string'
-    || !exigenciasSemEnvioAnterior.has(definitionId) || envios.has(definitionId)) {
+    || !item || item.documentSubmissionId !== null || !exigenciasSemEnvioAnterior.has(definitionId) || envios.has(chaveDocumento(vinculoId, definitionId))) {
     throw new Error('Não foi possível receber o arquivo.');
   }
 
@@ -48,12 +50,13 @@ export async function postarPrimeiroEnvio(dados: FormData, falhar = false): Prom
     documentSubmissionId: crypto.randomUUID(),
     status: 'Recebido',
   };
-  registrarRecebimento(definitionId, body.documentSubmissionId);
+  registrarRecebimento(chaveDocumento(vinculoId, definitionId), body.documentSubmissionId);
   return { status: 201, body };
 }
 
 /** POST /api/v1/submissions/{documentSubmissionId}/replace */
 export async function renovarEnvio(
+  vinculoId: string,
   documentSubmissionId: string,
   dados: FormData,
   falhar = false,
@@ -61,14 +64,14 @@ export async function renovarEnvio(
   const arquivo = dados.get('File');
   await aguardarResposta();
 
-  const item = checklistMock.find((exigencia) => exigencia.documentSubmissionId === documentSubmissionId);
+  const item = vinculosWorkflow.find((v) => v.id === vinculoId)?.itens.find((exigencia) => exigencia.documentSubmissionId === documentSubmissionId);
   if (falhar || !(arquivo instanceof File) || [...dados.keys()].length !== 1
-    || !item || item.status !== 'Vencido' || enviosChecklistStore.get().has(item.documentDefinitionId)) {
+    || !item || item.status !== 'Vencido' || enviosChecklistStore.get().has(chaveDocumento(vinculoId, item.documentDefinitionId))) {
     throw new Error('Não foi possível receber a renovação.');
   }
 
   const body: RecebimentoRenovacao = { documentSubmissionVersionId: crypto.randomUUID(), status: 'Recebido' };
-  registrarRecebimento(item.documentDefinitionId, documentSubmissionId);
+  registrarRecebimento(chaveDocumento(vinculoId, item.documentDefinitionId), documentSubmissionId);
   return { status: 200, body };
 }
 

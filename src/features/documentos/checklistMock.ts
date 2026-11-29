@@ -1,3 +1,4 @@
+import { obras } from '@/mocks/dados';
 import type { ItemChecklist } from './types';
 
 const ALVARA_ID = '8a17d513-1d11-4027-9cb4-22cb7b285739';
@@ -56,3 +57,29 @@ export const checklistMock: readonly ItemChecklist[] = [
     expiresAt: null,
   },
 ];
+
+export type VinculoWorkflow = {
+  id: string;
+  workflow: string;
+  obraId: string;
+  itens: readonly ItemChecklist[];
+};
+
+export const obrasDaEmpresa = obras.map(({ id, nome }) => ({ id, nome }));
+
+const workflow = 'Habilitação do fornecedor';
+export const vinculosWorkflow: readonly VinculoWorkflow[] = [
+  { id: 'mirante-habilitacao', workflow, obraId: 'ob-2401', itens: checklistMock },
+  {
+    id: 'jardins-habilitacao', workflow, obraId: 'ob-2402',
+    itens: checklistMock.flatMap((item) => {
+      if (item.documentDefinitionId === ALVARA_ID) return [item];
+      if (item.status === 'Vencido') return [{ ...item, documentSubmissionId: '15d43389-13b6-455e-8171-f112f465533d' }];
+      return [];
+    }),
+  },
+];
+
+export function chaveDocumento(vinculoId: string, definitionId: string) {
+  return `${vinculoId}/${definitionId}`;
+}

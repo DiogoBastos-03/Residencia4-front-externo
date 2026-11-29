@@ -1,3 +1,4 @@
+import { chaveDocumento } from '../checklistMock';
 import { useRef, useState } from 'react';
 import { useStore, validarArquivo, type ArquivoEscolhido } from '@/shared/lib';
 import { strings } from '@/shared/strings';
@@ -9,15 +10,16 @@ import { CampoArquivo } from './CampoArquivo';
 const t = strings.pages.documentos.primeiroEnvio;
 
 type Props = {
+  vinculoId: string;
   item: ItemChecklist;
   cenario: string | null;
   onClose: () => void;
 };
 
-export function PrimeiroEnvioDrawer({ item, cenario, onClose }: Props) {
+export function PrimeiroEnvioDrawer({ vinculoId, item, cenario, onClose }: Props) {
   const id = item.documentDefinitionId;
   const idRenovacao = item.status === 'Vencido' ? item.documentSubmissionId : null;
-  const envio = useStore(enviosChecklistStore).get(id);
+  const envio = useStore(enviosChecklistStore).get(chaveDocumento(vinculoId, id));
   const [arquivo, setArquivo] = useState<(ArquivoEscolhido & { file: File }) | null>(null);
   const [operacao, setOperacao] = useState<'post' | 'get' | null>(null);
   const [erro, setErro] = useState<string | null>(null);
@@ -50,11 +52,11 @@ export function PrimeiroEnvioDrawer({ item, cenario, onClose }: Props) {
     try {
       let documentSubmissionId: string;
       if (idRenovacao) {
-        await renovarEnvio(idRenovacao, dados, falhar);
+        await renovarEnvio(vinculoId, idRenovacao, dados, falhar);
         documentSubmissionId = idRenovacao;
       } else {
         dados.set('DocumentDefinitionId', id);
-        const { body } = await postarPrimeiroEnvio(dados, falhar);
+        const { body } = await postarPrimeiroEnvio(vinculoId, dados, falhar);
         documentSubmissionId = body.documentSubmissionId;
       }
       setArquivo(null);

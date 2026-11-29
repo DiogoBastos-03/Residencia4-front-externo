@@ -2,9 +2,10 @@ import { useState } from 'react';
 import { DocumentTextIcon, MagnifyingGlassIcon } from '@heroicons/react/24/outline';
 import { useNavigate, useParams, useSearchParams } from 'react-router';
 import { DocumentoDrawer, filtrarLinhas, PrimeiroEnvioDrawer, TabelaDocumentos, useDocumentos, useFiltrosDocumentos, type FiltroDocumentos, type ItemChecklist } from '@/features/documentos';
-import { focarDepois, paths, useDocumentTitle } from '@/shared/lib';
+import { obrasDaEmpresa, vinculosWorkflow, type VinculoWorkflow } from '@/features/documentos/checklistMock';
+import { focarDepois, paths, useMockQuery, useDocumentTitle } from '@/shared/lib';
 import { strings } from '@/shared/strings';
-import { AsyncContent, Button, EmptyState, FilterBar, PageHeader, SearchInput, Skeleton, SkeletonTable, Stack } from '@/shared/ui';
+import { AsyncContent, Button, ButtonLink, Select, Table, EmptyState, FilterBar, PageHeader, SearchInput, Skeleton, SkeletonTable, Stack } from '@/shared/ui';
 
 const t = strings.pages.documentos;
 
@@ -17,9 +18,11 @@ export function DocumentosPage() {
   const { id } = useParams();
   const [params, setParams] = useSearchParams();
   const navigate = useNavigate();
-  const query = useDocumentos();
-  const { filtro, busca, atualizar } = useFiltrosDocumentos();
-  const [itemEnvio, setItemEnvio] = useState<ItemChecklist | null>(null);
+  const listaId = params.get('lista');
+  const vinculo = vinculosWorkflow.find((v) => v.id === listaId);
+  const retorno = new URLSearchParams(params);
+  for (const chave of ['lista', 'busca', 'filtro', 'acao', 'exemplo']) retorno.delete(chave);
+  const voltar = retorno.size ? `${paths.documentos}?${retorno}` : paths.documentos;
 
   function fechar() {
     const p = new URLSearchParams(params);
@@ -44,7 +47,29 @@ export function DocumentosPage() {
 
   return (
     <Stack>
-      <PageHeader title={t.title} subtitle={t.subtitle} />
+      {listaId === null ? <ListasWorkflow /> : vinculo ? (
+        <ChecklistWorkflow key={vinculo.id} vinculo={vinculo} voltar={voltar} />
+      ) : (
+        <Stack>
+          <PageHeader title={t.title} />
+          <EmptyState icon={DocumentTextIcon} title="Lista não encontrada" description="Este vínculo não está disponível para a empresa." action={<ButtonLink to={voltar}>Voltar às listas</ButtonLink>} />
+        </Stack>
+      )}
+      <DocumentoDrawer id={id} enviar={params.get('acao') === 'enviar'} exemplo={lerExemplo(params.get('exemplo'))} onClose={fechar} onModo={trocarModo} />
+    </Stack>
+  );
+}
+
+function ChecklistWorkflow({ vinculo, voltar }: { vinculo: VinculoWorkflow; voltar: string }) {
+  const [params] = useSearchParams();
+  const query = useDocumentos(vinculo);
+  const { filtro, busca, atualizar } = useFiltrosDocumentos();
+  const [itemEnvio, setItemEnvio] = useState<ItemChecklist | null>(null);
+
+  return (
+    <Stack>
+      <ButtonLink to={voltar} size="sm" className="self-start">Voltar às listas</ButtonLink>
+      <PageHeader title={vinculo.workflow} subtitle={obrasDaEmpresa.find((o) => o.id === vinculo.obraId)?.nome} />
       <AsyncContent
         query={query}
         skeleton={
@@ -84,16 +109,57 @@ export function DocumentosPage() {
                   action={<Button onClick={() => atualizar({ filtro: 'todos', busca: '' })}>{t.limparFiltros}</Button>}
                 />
               ) : (
-                <TabelaDocumentos itens={itens} onEnvio={setItemEnvio} />
+                <TabelaDocumentos vinculoId={vinculo.id} itens={itens} onEnvio={setItemEnvio} />
               )}
             </Stack>
           );
         }}
       </AsyncContent>
-      <DocumentoDrawer id={id} enviar={params.get('acao') === 'enviar'} exemplo={lerExemplo(params.get('exemplo'))} onClose={fechar} onModo={trocarModo} />
       {itemEnvio && (
-        <PrimeiroEnvioDrawer item={itemEnvio} cenario={params.get('primeiroEnvio')} onClose={() => setItemEnvio(null)} />
+        <PrimeiroEnvioDrawer vinculoId={vinculo.id} item={itemEnvio} cenario={params.get('primeiroEnvio')} onClose={() => setItemEnvio(null)} />
       )}
+    </Stack>
+  );
+}
+
+function ListasWorkflow() {
+  const [params, setParams] = useSearchParams();
+  const obra = params.get('obra') ?? '';
+  const query = useMockQuery('listas-exigencias', () => vinculosWorkflow, { empty: [] as readonly VinculoWorkflow[] });
+  function abrir(v: VinculoWorkflow) {
+    const destino = new URLSearchParams(params);
+    destino.set('lista', v.id);
+    return `${paths.documentos}?${destino}`;
+  }
+  return (
+    <Stack>
+      <PageHeader title={t.title} subtitle="Listas atribuídas à sua empresa." />
+      <label className="grid w-full gap-1 text-label sm:max-w-xs">
+        Obra
+        <Select value={obra} options={[{ value: '', label: 'Todas as obras' }, ...obrasDaEmpresa.map((o) => ({ value: o.id, label: o.nome }))]}
+          onChange={(e) => {
+            const destino = new URLSearchParams(params);
+            if (e.target.value) destino.set('obra', e.target.value);
+            else destino.delete('obra');
+            setParams(destino, { replace: true });
+          }} />
+      </label>
+      <AsyncContent query={query} skeleton={<SkeletonTable rows={2} columns={3} />}>
+        {(listas) => {
+          const linhas = listas.filter((v) => !obra || v.obraId === obra);
+          return linhas.length ? (
+            <Table caption={t.title} rows={linhas} rowKey={(v) => v.id}
+              columns={[
+                { key: 'workflow', header: 'Lista', mobile: 'title', cell: (v) => v.workflow },
+                { key: 'obra', header: 'Obra', cell: (v) => obrasDaEmpresa.find((o) => o.id === v.obraId)?.nome ?? strings.common.emptyValue },
+              ]}
+              action={{ label: () => 'Abrir lista', describe: (v) => v.workflow, to: abrir, emphasis: () => true }} />
+          ) : (
+            <EmptyState icon={DocumentTextIcon} title={listas.length ? 'Nenhuma lista para esta obra' : 'Nenhuma lista atribuída à empresa'}
+              description={listas.length ? 'Selecione outra obra ou todas as obras.' : 'As listas aparecerão aqui quando forem atribuídas.'} />
+          );
+        }}
+      </AsyncContent>
     </Stack>
   );
 }

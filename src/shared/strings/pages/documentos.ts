@@ -2,7 +2,7 @@ import { dominio } from '../dominio';
 
 /** Documentos (/documentos) e o painel do documento (/documentos/:id). */
 export const documentosPage = {
-  title: 'Documentos',
+  title: 'Lista de exigências',
   subtitle: 'O que a JotaNunes exige da sua empresa hoje.',
   filtrosLabel: 'Filtrar documentos por situação',
   filtros: { todos: 'Todos', pendentes: 'Pendentes', analise: 'Análise', aprovados: 'Aprovados' },
