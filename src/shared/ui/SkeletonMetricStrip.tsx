@@ -2,11 +2,12 @@ import { cn } from '@/shared/lib';
 import { Skeleton } from './Skeleton';
 
 const COLUMNS = {
+  2: 'grid-cols-1 sm:grid-cols-2',
   3: 'grid-cols-1 sm:grid-cols-3',
   4: 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-4',
 } as const;
 
-export function SkeletonMetricStrip({ columns = 4 }: { columns?: 3 | 4 }) {
+export function SkeletonMetricStrip({ columns = 4 }: { columns?: 2 | 3 | 4 }) {
   return (
     <div className={cn('grid gap-px overflow-hidden rounded-control border border-border bg-border', COLUMNS[columns])}>
       {Array.from({ length: columns }, (_, i) => (

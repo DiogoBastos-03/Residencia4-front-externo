@@ -1,25 +1,20 @@
 import { DocumentTextIcon } from '@heroicons/react/24/outline';
-import { formatDate, useStore } from '@/shared/lib';
+import type { RequirementStatus, WorkflowDocument } from '@/shared/api';
+import { formatDate } from '@/shared/lib';
 import { strings, type StatusKey } from '@/shared/strings';
 import { Badge, Icon, Mono, Table, Tag, type TableColumn } from '@/shared/ui';
-import { chaveDocumento, exigenciasSemEnvioAnterior } from '../checklistMock';
-import { enviosChecklistStore } from '../primeiroEnvioMock';
-import type { ItemChecklist, StatusChecklist } from '../types';
+import { acaoDoDocumento } from '../hooks/useFiltrosDocumentos';
 
 const t = strings.pages.documentos;
 
-function podeRenovar(item: ItemChecklist) {
-  return item.status === 'Vencido' && item.documentSubmissionId !== null;
-}
-
-const badgePorStatus: Record<StatusChecklist, StatusKey> = {
+const badgePorStatus: Record<RequirementStatus, StatusKey> = {
   Pendente: 'pendente',
   'Em análise': 'emAnalise',
   Atendido: 'aprovado',
   Vencido: 'vencido',
 };
 
-const colunas: readonly TableColumn<ItemChecklist>[] = [
+const colunas: readonly TableColumn<WorkflowDocument>[] = [
   {
     key: 'documento',
     header: t.colunas.documento,
@@ -50,14 +45,12 @@ const colunas: readonly TableColumn<ItemChecklist>[] = [
     header: t.colunas.validade,
     width: 'w-32.5',
     nowrap: true,
-    cell: (item) => item.expiresAt
-      ? <Mono>{formatDate(item.expiresAt.slice(0, 10))}</Mono>
-      : strings.common.emptyValue,
+    cell: (item) => (item.expiresAt ? <Mono>{formatDate(item.expiresAt.slice(0, 10))}</Mono> : strings.common.emptyValue),
   },
 ];
 
-export function TabelaDocumentos({ vinculoId, itens, onEnvio }: { vinculoId: string; itens: readonly ItemChecklist[]; onEnvio: (item: ItemChecklist) => void }) {
-  const envios = useStore(enviosChecklistStore);
+/** Documentos de um workflow. Nunca enviado → Enviar; reprovado ou vencido → Substituir; o resto é só leitura. */
+export function TabelaDocumentos({ itens, onEnvio }: { itens: readonly WorkflowDocument[]; onEnvio: (item: WorkflowDocument) => void }) {
   return (
     <Table
       caption={t.title}
@@ -66,13 +59,8 @@ export function TabelaDocumentos({ vinculoId, itens, onEnvio }: { vinculoId: str
       rowKey={(item) => item.documentDefinitionId}
       rowClick={false}
       action={{
-        visible: (item) => envios.has(chaveDocumento(vinculoId, item.documentDefinitionId))
-          || podeRenovar(item)
-          || (item.documentSubmissionId === null && exigenciasSemEnvioAnterior.has(item.documentDefinitionId)),
-        label: (item) => {
-          if (envios.has(chaveDocumento(vinculoId, item.documentDefinitionId))) return t.primeiroEnvio.consultar;
-          return podeRenovar(item) ? t.primeiroEnvio.renovar : t.primeiroEnvio.enviar;
-        },
+        visible: (item) => acaoDoDocumento(item) !== null,
+        label: (item) => (acaoDoDocumento(item) === 'enviar' ? t.envio.enviar : t.envio.substituir),
         describe: (item) => item.documentDefinitionName,
         onClick: onEnvio,
         emphasis: () => true,

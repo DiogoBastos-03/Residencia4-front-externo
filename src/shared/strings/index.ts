@@ -9,12 +9,10 @@ import { documentosPage } from './pages/documentos';
 import { empresaPage } from './pages/empresa';
 import { envioPage } from './pages/envio';
 import { estadosPage } from './pages/estados';
-import { funcionariosPage } from './pages/funcionarios';
 import { historicoPage } from './pages/historico';
 import { inicioPage } from './pages/inicio';
 import { naoEncontradaPage } from './pages/naoEncontrada';
 import { obrasPage } from './pages/obras';
-import { remessaPage } from './pages/remessa';
 
 /**
  * Todo texto de interface do portal. Para trocar o vocabulário,
@@ -35,8 +33,6 @@ export const strings = {
     documentos: documentosPage,
     envio: envioPage,
     obras: obrasPage,
-    funcionarios: funcionariosPage,
-    remessa: remessaPage,
     historico: historicoPage,
     empresa: empresaPage,
     estados: estadosPage,

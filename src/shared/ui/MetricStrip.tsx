@@ -2,13 +2,14 @@ import type { ReactNode } from 'react';
 import { cn } from '@/shared/lib';
 
 type MetricStripProps = {
-  /** 4 métricas: 4 colunas → 2x2 → empilhado. 3 métricas: 3 colunas → empilhado. */
-  columns?: 3 | 4;
+  /** 4 métricas: 4 colunas → 2x2 → empilhado. 3 ou 2 métricas: lado a lado → empilhado. */
+  columns?: 2 | 3 | 4;
   children: ReactNode;
   className?: string;
 };
 
 const COLUMNS = {
+  2: 'grid-cols-1 sm:grid-cols-2',
   3: 'grid-cols-1 sm:grid-cols-3',
   4: 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-4',
 } as const;

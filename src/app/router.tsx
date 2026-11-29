@@ -5,7 +5,6 @@ import { EmpresaPage } from '@/pages/empresa/EmpresaPage';
 import { EntrarPage } from '@/pages/entrar/EntrarPage';
 import { EsqueciSenhaPage } from '@/pages/esqueci-senha/EsqueciSenhaPage';
 import { EstadosPage } from '@/pages/estados/EstadosPage';
-import { FuncionariosPage } from '@/pages/funcionarios/FuncionariosPage';
 import { HistoricoPage } from '@/pages/historico/HistoricoPage';
 import { InicioPage } from '@/pages/inicio/InicioPage';
 import { NaoEncontradaPage } from '@/pages/nao-encontrada/NaoEncontradaPage';
@@ -32,11 +31,10 @@ export const router = createBrowserRouter([
     HydrateFallback,
     children: [
       { index: true, element: <InicioPage /> },
-      // O documento e a pessoa abrem em painel lateral sobre a própria lista.
-      { path: 'documentos/:id?', element: <DocumentosPage /> },
+      // As listas e, com ?lista=<enterpriseWorkflowId>, os documentos de uma delas.
+      { path: 'listas-de-exigencias', element: <DocumentosPage /> },
       { path: 'obras', element: <ObrasPage /> },
       { path: 'obras/:id', element: <ObraPage /> },
-      { path: 'funcionarios/:id?', element: <FuncionariosPage /> },
       { path: 'historico', element: <HistoricoPage /> },
       { path: 'dados-da-empresa', element: <EmpresaPage /> },
       // Ferramenta de revisão — disponível também no build durante a fase de revisão.

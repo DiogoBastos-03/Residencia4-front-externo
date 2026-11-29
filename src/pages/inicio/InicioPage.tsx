@@ -1,3 +1,4 @@
+import { format } from 'date-fns';
 import { BlocoAtencao, BlocoAtualizacoes, BlocoObras, BlocoVencimentos, useInicio } from '@/features/inicio';
 import { formatDate, useDocumentTitle } from '@/shared/lib';
 import { strings } from '@/shared/strings';
@@ -10,7 +11,7 @@ export function InicioPage() {
   const query = useInicio();
   return (
     <Stack>
-      <PageHeader title={t.title} subtitle={query.data ? t.subtitle(formatDate(query.data.hoje, 'long')) : undefined} />
+      <PageHeader title={t.title} subtitle={t.subtitle(formatDate(format(new Date(), 'yyyy-MM-dd'), 'long'))} />
       <AsyncContent
         query={query}
         skeleton={

@@ -1,56 +1,69 @@
-import { contagemFuncionarios, estaEmDia, itensDaEmpresa, linhasDocumentos, nomeCurtoDoTipo, resumoObra, type Dataset, type ResumoObra, type Situacao } from '@/entities';
-import { useDatasetQuery } from '@/mocks';
+import { recursos, useConsulta, type RequirementStatus } from '@/shared/api';
 
-export function useObras() {
-  return useDatasetQuery('obras', (ds) => ds.obras.map((o) => resumoObra(ds, o)), { empty: [] });
-}
-
-export type ListaNaObra = {
+export type ResumoObra = {
   id: string;
   nome: string;
-  tipo: 'servico' | 'material';
+  /** ISO, em UTC: quando a empresa entrou na obra. */
+  desde: string;
+  workflows: number;
+  /** Obrigatórios que a empresa ainda precisa enviar (nunca enviados, reprovados ou vencidos). */
+  pendencias: number;
+};
+
+/** GET /constructions + /constructions/pending-counts + /workflows, juntados por obra. */
+export async function carregarObras(): Promise<ResumoObra[]> {
+  const [obras, contagens, workflows] = await Promise.all([recursos.obras(), recursos.pendenciasPorObra(), recursos.workflows()]);
+  const pendencias = new Map(contagens.map((c) => [c.constructionId, c.pendingCount]));
+  return obras.map((o) => ({
+    id: o.constructionId,
+    nome: o.constructionName,
+    desde: o.joinedAt,
+    workflows: workflows.filter((w) => w.constructionId === o.constructionId).length,
+    pendencias: pendencias.get(o.constructionId) ?? 0,
+  }));
+}
+
+export function useObras() {
+  return useConsulta('obras', carregarObras, { empty: [] });
+}
+
+export type WorkflowDaObra = {
+  id: string;
+  nome: string;
   obrigatorios: number;
   opcionais: number;
-  itensFuncionario: number;
-  emDia: number;
 };
 
 export type FichaObra = ResumoObra & {
   documentosExigidos: number;
-  listasNaObra: ListaNaObra[];
-  /** "FGTS" vencido, "PCMSO" pendente… para o resumo da métrica. */
-  pendenciasCurtas: Array<{ curto: string; situacao: Situacao }>;
-  contagemFuncionarios: ReturnType<typeof contagemFuncionarios>;
+  listas: WorkflowDaObra[];
+  /** "ASO vencido", "RG pendente"… para o resumo da métrica. */
+  pendenciasCurtas: Array<{ nome: string; status: RequirementStatus }>;
 };
 
-export function carregarObra(ds: Dataset, id: string): FichaObra | null {
-  const obra = ds.obras.find((o) => o.id === id);
+async function carregarObra(id: string): Promise<FichaObra | null> {
+  const [obras, contagens, workflows] = await Promise.all([recursos.obras(), recursos.pendenciasPorObra(), recursos.workflows(id)]);
+  const obra = obras.find((o) => o.constructionId === id);
   if (!obra) return null;
-  const resumo = resumoObra(ds, obra);
-  const linhas = linhasDocumentos(ds);
-  const listasNaObra = resumo.listas.map((lista) => {
-    const daLista = linhas.filter((l) => l.lista.id === lista.id);
-    const obrigatorias = daLista.filter((l) => l.item.obrigatoriedade === 'obrigatorio');
-    return {
-      id: lista.id,
-      nome: lista.nome,
-      tipo: lista.tipo,
-      obrigatorios: obrigatorias.length,
-      opcionais: daLista.length - obrigatorias.length,
-      itensFuncionario: lista.itens.filter((i) => i.escopo === 'funcionario').length,
-      emDia: obrigatorias.filter((l) => estaEmDia(l.situacao)).length,
-    };
+  const documentos = await Promise.all(workflows.map((w) => recursos.documentos(w.enterpriseWorkflowId)));
+  const listas = workflows.map((w, i) => {
+    const obrigatorios = documentos[i]?.filter((d) => d.required).length ?? 0;
+    return { id: w.enterpriseWorkflowId, nome: w.workflowName, obrigatorios, opcionais: (documentos[i]?.length ?? 0) - obrigatorios };
   });
-  const tipos = new Set(listasNaObra.map((l) => l.id));
+  // Mesma regra do pending-counts: obrigatório nunca enviado, reprovado ou vencido.
+  const pendentes = documentos.flat().filter((d) => d.required && (d.status === 'Pendente' || d.status === 'Vencido'));
   return {
-    ...resumo,
-    documentosExigidos: itensDaEmpresa(ds).filter((i) => tipos.has(i.lista.id) && i.item.obrigatoriedade === 'obrigatorio').length,
-    listasNaObra,
-    pendenciasCurtas: resumo.pendencias.map((l) => ({ curto: nomeCurtoDoTipo(ds, l.tipoDocumentoId), situacao: l.situacao })),
-    contagemFuncionarios: contagemFuncionarios(resumo.funcionarios),
+    id: obra.constructionId,
+    nome: obra.constructionName,
+    desde: obra.joinedAt,
+    workflows: workflows.length,
+    pendencias: contagens.find((c) => c.constructionId === id)?.pendingCount ?? 0,
+    documentosExigidos: listas.reduce((total, l) => total + l.obrigatorios, 0),
+    listas,
+    pendenciasCurtas: pendentes.map((d) => ({ nome: d.documentDefinitionName, status: d.status })),
   };
 }
 
 export function useObra(id: string) {
-  return useDatasetQuery(`obra-${id}`, (ds) => carregarObra(ds, id));
+  return useConsulta(`obra:${id}`, () => carregarObra(id));
 }

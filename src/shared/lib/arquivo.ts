@@ -1,5 +1,8 @@
-/** Formatos e tamanho aceitos em qualquer envio. */
-const EXTENSOES = ['pdf', 'jpg', 'jpeg', 'png'] as const;
+/**
+ * Formatos e tamanho que a API aceita em qualquer envio (item 5.1 do contrato).
+ * Cada tipo de documento pode aceitar menos: isso só se sabe pelo erro da API.
+ */
+const EXTENSOES = ['pdf', 'jpg', 'jpeg', 'png', 'docx'] as const;
 export const ARQUIVO_MAX_MB = 20;
 
 /** Arquivo escolhido para envio — só o que a interface precisa mostrar. */
