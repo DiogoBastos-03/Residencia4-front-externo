@@ -111,11 +111,7 @@ export function EnvioDrawer({ enterpriseWorkflowId, item, onClose }: Props) {
   }
 
   const titulo = recebido ? t.recebido : substituir ? t.substituir : t.enviar;
-  const situacaoTela = situacao
-    ? situacao.status === 'Approved' && item.expiresAt && Date.parse(item.expiresAt) < Date.now()
-      ? 'Vencido'
-      : SUBMISSION_STATUS_LABEL[situacao.status]
-    : null;
+  const situacaoTela = situacao ? SUBMISSION_STATUS_LABEL[situacao.status] : null;
 
   return (
     <Drawer
