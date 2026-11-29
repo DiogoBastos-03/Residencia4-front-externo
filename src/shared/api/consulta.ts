@@ -1,3 +1,4 @@
+import { isAxiosError } from 'axios';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { createStore, PARAM_ESTADO, useStore, type EstadoSimulado, type QueryResult } from '@/shared/lib';
@@ -89,5 +90,7 @@ export function useConsulta<T>(chave: string | null, loader: () => Promise<T>, o
   if (!chave || estado === 'carregando' || !resultado || resultado.chave !== chave) {
     return { data: undefined, isLoading: true, error: null, refetch };
   }
-  return { data: resultado.data, isLoading: false, error: resultado.error ?? null, refetch };
+  // Sem resposta (servidor fora do ar, rede, CORS) é falha de conexão; um 404 ou 500 não é.
+  const semResposta = isAxiosError(resultado.error) && !resultado.error.response;
+  return { data: resultado.data, isLoading: false, error: resultado.error ?? null, ...(semResposta && { errorKind: 'conexao' as const }), refetch };
 }

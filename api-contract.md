@@ -20,8 +20,35 @@ O vínculo da empresa com um workflow passou a ser **por obra**: o mesmo workflo
 | ⚠️ Quebra | `POST /api/v1/submissions` | Novo campo **obrigatório** `enterpriseWorkflowId`. O documento é gravado nesse vínculo (item 5.2) |
 | ⚠️ Quebra | `POST /api/v1/submissions` | O erro `422 DOCUMENT_NOT_REQUIRED_FOR_ENTERPRISE` virou `422 DOCUMENT_NOT_REQUIRED_FOR_WORKFLOW`. Há também um `404 WORKFLOW_NOT_FOUND` novo |
 | ✏️ Alterada | `GET /api/v1/submissions/pending-summary` | Agora conta **por vínculo** (o mesmo documento em duas obras conta duas vezes). Aceita `?constructionId=` e `?requireAtention=true`, que conta só o que a empresa precisa enviar (item 5.5) |
-| ↔️ Sem mudança | `GET /api/v1/submissions/checklist` | Continua juntando todas as obras e todos os workflows. Evitar nas telas novas (item 5.6) |
+| ✏️ Alterada | `GET /api/v1/submissions/checklist` | Novo campo `documentSubmissionId` em cada item. Continua juntando todas as obras e todos os workflows. Evitar nas telas novas (item 5.6) |
+| ⚠️ Quebra | `POST /api/v1/submissions` | Tipo **periódico** (mensal ou anual) exige `competency` no formato certo. Erros novos `422 COMPETENCY_REQUIRED` e `422 INVALID_COMPETENCY_FORMAT` (item 5.8) |
+| ✏️ Alterada | Status dos tipos periódicos | Só conta o envio da competência exigida, que é o período anterior. Hoje isso vale no `checklist`, mas ainda não nas rotas novas (item 5.8) |
+| ⚠️ Removido | `POST /api/v1/submissions` | **Funcionário saiu da aplicação:** não existem mais os campos `employeeCpf` e `employeeName`, nem os erros `EMPLOYEE_IDENTIFICATION_REQUIRED`, `INVALID_CPF_FORMAT` e `INVALID_CPF_CHECK_DIGIT`. Os metadados do envio guardam só a competência, e a substituição copia só ela (item 5.2) |
 | 📄 Documentado | Status do documento | Ids e nomes gravados no banco, quem grava cada um e o fluxo (item 5.7) |
+
+### O que o front precisa alterar agora
+
+#### Antes: o que é a competência
+
+A competência é **o mês (ou o ano) a que o documento se refere**. Não é a data em que ele foi enviado. Exemplo: a guia do FGTS paga em **novembro**, referente aos salários de **outubro**, tem competência `"2026-10"`, mesmo enviada em novembro.
+
+| Tipo de documento | A competência é… | Exemplo |
+|---|---|---|
+| **Comum** (ASO, CTPS, RG, NF…) | opcional e livre, pode vir vazia | `""` ou `"2026-11"` |
+| **Mensal** (ex.: FGTS) | **obrigatória**, formato `AAAA-MM` | `"2026-10"` |
+| **Anual** | **obrigatória**, formato `AAAA` | `"2025"` |
+
+Num tipo mensal ou anual, a empresa precisa mandar o documento **do período anterior**. Em novembro de 2026, o FGTS exigido é o de `"2026-10"`. Quando o mês vira, o documento volta a ficar pendente até chegar o do mês novo. Os detalhes estão no item 5.8.
+
+#### Alterações, todas na tela de envio de documento
+
+| # | O que fazer | Onde (repositório do front) | Por quê |
+|---|---|---|---|
+| 1 | **Pôr o campo "Competência" no formulário de envio**, que vai no `competency` do `POST /api/v1/submissions`. Sugestão: já preenchido com o mês anterior (`requiredCompetency()`, item 7) | `src/features/documentos/components/EnvioDrawer.tsx`, na chamada `enviarDocumento` (~linha 89). O `DadosEnvio.competency` de `src/shared/api/portal.ts` já existe | Sem o campo, o envio de um tipo periódico (FGTS) volta com `422 COMPETENCY_REQUIRED` |
+| 2 | **Tratar os erros `COMPETENCY_REQUIRED` e `INVALID_COMPETENCY_FORMAT`**. No `COMPETENCY_REQUIRED`, mostre o campo e peça para preencher. No `INVALID_COMPETENCY_FORMAT`, mostre o `title`, que já traz o formato certo (ex.: "A competência deve estar no formato AAAA-MM.") | `src/shared/strings/pages/documentos.ts`, bloco `erros` (mensagens). O tratamento fica no `EnvioDrawer.tsx` (`mensagemDoErro` e `confirmar`) | Nenhuma rota diz hoje quais tipos são periódicos: é esse erro que avisa. Sem a mensagem, aparece a genérica |
+| 3 | **Documento de mês novo é envio novo (`POST /submissions`), não substituição (`/replace`)**. A substituição serve só para corrigir reprovado ou vencido **da mesma competência** | `EnvioDrawer.tsx`, onde decide entre `substituirDocumento` e `enviarDocumento` (~linha 86) | A substituição copia a competência antiga e não deixa trocar |
+| 4 | **Tirar o CPF e o nome do funcionário**. Nada quebra se ficar, porque a API ignora esses campos, mas eles não têm mais efeito | `EnvioDrawer.tsx`: campos de CPF e nome e o estado `pedeFuncionario`. `portal.ts`: `employeeCpf` e `employeeName` em `DadosEnvio`. `documentos.ts`: mensagens `EMPLOYEE_IDENTIFICATION_REQUIRED` e `INVALID_CPF_*`. `src/shared/lib`: `formatCpf` e `cpfValido`, se nada mais usar | O funcionário saiu da aplicação: a API não pede nem guarda mais CPF e nome |
+| 5 | **Trocar a cópia deste contrato** que fica na raiz do front pela versão nova | `api-contract.md`, na raiz do front | A cópia do front está desatualizada |
 
 ---
 
@@ -147,7 +174,16 @@ Se `passwordIsProvisional = true`, o front deve **levar o usuário direto para a
 | 403 | `ENTERPRISE_INACTIVE` | Empresa desativada pela Jotanunes |
 | 429 | `TOO_MANY_REQUESTS` | Rate limit |
 
-> Login de teste em dev: CNPJ `11222333000181`, senha `Admin@123`. Essa empresa não tem workflows.
+> **Login de teste em dev:** CNPJ `11222333000181`, senha `Admin@123` (empresa "Admin", senha já definitiva). O seed dá a ela dados para testar todas as telas:
+>
+> | Obra | Workflows (vínculos) | Documentos | `pending-counts` |
+> |---|---|---|---|
+> | Residencial Jardim das Flores (`a2..01`) | Serviço padrão (`ad200000-...-000000000001`) | ASO aprovado **vencendo em 20 dias** · CTPS **reprovado** · RG **nunca enviado** | 2 |
+> | Condomínio Parque das Águas (`a2..03`) | Serviço em altura v2 (`ad200000-...-000000000003`) · Material padrão (`ad200000-...-000000000004`) | ASO **vencido** · NR-35 **nunca enviado** · PGR (opcional) **reprovado** · NF **aprovada sem validade** | 2 |
+> | Torre Empresarial Atlântico (`a2..04`) | Serviço padrão (`ad200000-...-000000000002`), **o mesmo workflow da obra 01, em outra lista** | ASO aprovado (com uma versão reprovada no histórico) · CTPS **aguardando validação** · RG **em análise** | 0 |
+> | Galpão Logístico Norte (`a2..05`) | nenhum | — | 0 |
+>
+> `pending-summary` do admin: `pendingCount` 7, `upcomingExpirationCount` 1 (`["ASO"]`); com `requireAtention=true`, `pendingCount` 4. As datas são relativas ao dia em que o banco foi criado, então "a vencer" e "vencido" continuam valendo.
 
 ### 2.4 `POST /api/v1/auth/refresh`
 
@@ -535,13 +571,9 @@ O `Content-Type` **do arquivo** (a parte `file` do multipart) define o formato:
 | `file` | arquivo | sim | O documento |
 | `enterpriseWorkflowId` | GUID | sim | Vínculo da lista do item 4.1. Diz a qual workflow e a qual obra o envio pertence |
 | `documentDefinitionId` | GUID | sim | Tipo de documento da lista do item 4.2 |
-| `competency` | string (máx. 20) | não | Competência a que o documento se refere, ex.: `"2026-11"` |
-| `employeeCpf` | string (máx. 14) | condicional | CPF do funcionário. **Obrigatório quando o workflow é só de empregado**. Aceita máscara |
-| `employeeName` | string (máx. 255) | condicional | Nome do funcionário. Obrigatório na mesma situação do CPF |
+| `competency` | string (máx. 20) | condicional | Competência a que o documento se refere. **Obrigatória em tipo periódico**, no formato `AAAA-MM` (mensal) ou `AAAA` (anual), e para atender precisa ser o período anterior (item 5.8). Em tipo não periódico é livre e opcional, ex.: `"2026-11"` |
 | Header `Idempotency-Key` | string | não | Aceito, mas ainda não tem efeito |
 
-> No seed, "Documentação de Funcionários" (`a5000000-0000-0000-0000-000000000004`) é um workflow de empregado.
-> A lista de workflows ainda não informa se o workflow é de empregado. Se o envio sem CPF e nome voltar `422 EMPLOYEE_IDENTIFICATION_REQUIRED`, mostre os dois campos.
 
 Exemplo (fetch):
 ```ts
@@ -579,14 +611,14 @@ Resposta `201 Created` (header `Location: /api/v1/submissions/{documentSubmissio
 | 422 | `UNSUPPORTED_CONTENT_TYPE` | O formato do arquivo não está entre os da tabela 5.1 |
 | 422 | `INVALID_FILE_FORMAT` | O formato é conhecido, mas este tipo de documento não o aceita |
 | 422 | `FILE_TOO_LARGE` | Passou do tamanho máximo do tipo |
-| 422 | `EMPLOYEE_IDENTIFICATION_REQUIRED` | Workflow de empregado sem CPF ou sem nome |
-| 422 | `INVALID_CPF_FORMAT` / `INVALID_CPF_CHECK_DIGIT` | CPF sem 11 dígitos ou com dígito verificador errado |
+| 422 | `COMPETENCY_REQUIRED` | Tipo periódico sem `competency` (item 5.8) |
+| 422 | `INVALID_COMPETENCY_FORMAT` | `competency` fora do formato do tipo: `AAAA-MM` no mensal, `AAAA` no anual (item 5.8) |
 | 413 | — | Corpo acima de 20 MB |
 | 429 | `TOO_MANY_REQUESTS` | Mais de 30 envios por minuto |
 
 ### 5.3 `POST /api/v1/submissions/{documentSubmissionId}/replace` (substituir)
 
-Envia uma versão nova de um documento **reprovado** ou **vencido**. O histórico é mantido, e competência, CPF e nome são copiados do envio original. A versão nova continua no **mesmo vínculo** (workflow + obra) do envio original, então não é preciso mandar `enterpriseWorkflowId`.
+Envia uma versão nova de um documento **reprovado** ou **vencido**. O histórico é mantido, e a competência é copiada do envio original. A versão nova continua no **mesmo vínculo** (workflow + obra) do envio original, então não é preciso mandar `enterpriseWorkflowId`.
 
 **Parâmetro da URL:** `documentSubmissionId` (GUID), o `documentSubmissionId` da linha em `/workflows/{id}/documents`. Não há parâmetros de query.
 
@@ -695,13 +727,30 @@ Campos da resposta:
 
 Esta rota **junta todos os workflows e todas as obras** da empresa: o mesmo documento aparece uma vez só, sem dizer de qual workflow ou de qual obra é. Para a tela de workflows, use os itens 4.1 e 4.2.
 
-**Parâmetros:** nenhum, nem de obra nem de status. A rota sempre devolve a lista inteira. `required` fica `true` se algum vínculo exigir o documento, e o `status` vem do envio mais recente daquele tipo, em qualquer workflow ou obra. Não traz `documentSubmissionId`.
+**Parâmetros:** nenhum, nem de obra nem de status. A rota sempre devolve a lista inteira. `required` fica `true` se algum vínculo exigir o documento, e o `status` vem do envio mais recente daquele tipo, em qualquer workflow ou obra. Num tipo **periódico**, só conta o envio da competência exigida (item 5.8).
 ```json
 [
-  { "documentDefinitionId": "a4000000-...-000000000001", "documentDefinitionName": "ASO", "required": true, "status": "Atendido", "expiresAt": "2027-06-10T00:00:00Z" }
+  {
+    "documentDefinitionId": "a4000000-0000-0000-0000-000000000001",
+    "documentSubmissionId": "ad400000-0000-0000-0000-000000000001",
+    "documentDefinitionName": "ASO",
+    "required": true,
+    "status": "Atendido",
+    "expiresAt": "2027-06-10T00:00:00Z"
+  }
 ]
 ```
-Os valores de `status` são os mesmos de `/documents`.
+
+| Campo | Tipo | Descrição |
+|---|---|---|
+| `documentDefinitionId` | GUID | Tipo de documento |
+| `documentSubmissionId` | GUID \| null | **Novo.** Envio que define o `status` do item, o mesmo usado em `/status` e `/replace`. `null` = não há envio que conte: nunca enviado, ou, num tipo periódico, nenhum envio da competência exigida. Aí o caminho é o `POST /submissions` |
+| `documentDefinitionName` | string | Nome |
+| `required` | boolean | `true` se algum vínculo exige |
+| `status` | string | `"Pendente"`, `"Em análise"`, `"Atendido"` ou `"Vencido"`. ⚠️ Aqui o documento aguardando validação (status 1) ainda vem como `"Pendente"`. Para diferenciar, veja o `documentSubmissionId` e chame `/status` |
+| `expiresAt` | datetime \| null | Validade do envio que conta |
+
+Com `documentSubmissionId`: `"Pendente"` com id = reprovado, cancelado ou aguardando validação (confirme em `/status`). `"Pendente"` sem id = falta enviar.
 
 ### 5.7 Status do documento: a fonte da verdade é o banco
 
@@ -748,6 +797,37 @@ O mesmo status chega ao front de três formas diferentes, conforme a rota:
 
 O front sempre mostra a coluna **"Como o front mostra"** da tabela acima, venha o status de onde vier.
 
+### 5.8 Documentos periódicos (mensal e anual) e a competência
+
+Alguns tipos de documento são **periódicos** (RF62): a empresa precisa mandar um a cada mês, ou a cada ano. Exemplo no seed: **"Guia de Recolhimento do FGTS"**, mensal, no workflow "Documentação da Empresa". A periodicidade vem de `tb_document_definition.recurrence_period_id`:
+
+| id (banco) | Nome no banco | Formato da `competency` | Competência exigida (período **anterior**, pela data UTC) |
+|---|---|---|---|
+| 1 | `Mensal` | `"AAAA-MM"` (ex.: `"2026-10"`) | Em 29/11/2026 → `"2026-10"`. Em 01/01/2027 → `"2026-12"` |
+| 2 | `Anual` | `"AAAA"` (ex.: `"2025"`) | Em 2026 → `"2025"` |
+| — | (sem periodicidade) | livre, opcional (ex.: `"2026-11"` ou vazio) | — |
+
+**No envio (`POST /submissions`):**
+- Tipo periódico: `competency` é **obrigatória**, no formato exato da tabela. Ela é validada **antes do upload**, e o erro não gasta o arquivo:
+  - sem `competency` → `422 COMPETENCY_REQUIRED` ("A competência é obrigatória para este tipo de documento.");
+  - formato errado (ex.: `"10/2026"` num mensal, ou `"2026-10"` num anual) → `422 INVALID_COMPETENCY_FORMAT` (o `title` diz o formato esperado: "A competência deve estar no formato AAAA-MM.").
+- O backend aceita **qualquer** competência válida, inclusive de outro mês. Mas, para a exigência ficar atendida, ela precisa ser a **competência exigida** da tabela.
+- Tipo não periódico: `competency` continua livre e opcional.
+
+**Na substituição (`/replace`):** a competência da versão anterior é copiada. Não dá para trocar a competência substituindo: para mandar outra competência, faça um envio novo (`POST /submissions`).
+
+**No status (como o documento aparece nas listas):**
+- Só conta o envio **da competência exigida**. Se a empresa mandou o FGTS de setembro e agora a exigida é outubro, o item volta a `"Pendente"` com `documentSubmissionId: null`, e é preciso fazer um envio novo com `competency: "2026-10"`.
+- Na virada do mês ou do ano, todo tipo periódico volta a ficar pendente até chegar o envio da competência nova.
+- ⚠️ **Hoje isso vale no `checklist`** (5.6). Nas rotas novas (`/workflows/{id}/documents`, `pending-summary` e `pending-counts`), o backend **ainda não aplica** a regra da competência: lá, o envio mais recente conta, de qualquer competência. Isso é uma correção pendente no backend.
+
+**O que o front precisa ter** (a lista com os arquivos do front está em "O que o front precisa alterar agora", no começo do contrato):
+1. No formulário de envio, um campo **Competência** que vá no `competency` do `POST /submissions`, com máscara `AAAA-MM` (mensal) ou `AAAA` (anual).
+2. Tratar `422 COMPETENCY_REQUIRED`: mostrar o campo, já que nenhuma rota diz hoje quais tipos são periódicos.
+3. Tratar `422 INVALID_COMPETENCY_FORMAT`: mostrar o `title`, que traz o formato esperado.
+4. Sugerir a competência exigida no campo. A regra é o mês anterior (`AAAA-MM`) ou o ano anterior (`AAAA`), pela data UTC.
+5. Para substituir um periódico já em outra competência, usar `POST /submissions`, não o `/replace`.
+
 ---
 
 ## 6. Fluxos de tela
@@ -768,7 +848,8 @@ O front sempre mostra a coluna **"Como o front mostra"** da tabela acima, venha 
 | Documentos opcionais de um workflow | `…/documents?optional=true` | Qualquer situação |
 | Documentos **próximos de vencer** (30 dias) | `GET /submissions/pending-summary` → `upcomingExpirationCount` e `nextExpiringDocumentNames` | ⚠️ Só a contagem e até 5 nomes. Para a lista completa de um workflow, use `…/documents?approved=true` e filtre no front por `expiresAt <= hoje + 30 dias`. Não há rota com a lista completa de todos os workflows |
 | Motivo de uma reprovação | `GET /submissions/{documentSubmissionId}/status` → `rejectionReason` | — |
-| Enviar um documento | `POST /submissions` | Com o `enterpriseWorkflowId` da tela |
+| Enviar um documento | `POST /submissions` | Com o `enterpriseWorkflowId` da tela. Tipo periódico exige `competency` (5.8) |
+| Enviar a competência nova de um periódico (FGTS do mês) | `POST /submissions` com `competency` | Não use `/replace`, que copia a competência antiga |
 | Reenviar um reprovado ou vencido | `POST /submissions/{documentSubmissionId}/replace` | Continua no mesmo vínculo |
 
 ### 6.1 Login e sessão
@@ -923,10 +1004,21 @@ export interface SubmissionStatusResponse {
 
 export interface ChecklistItem {
   documentDefinitionId: string;
+  documentSubmissionId: string | null;  // envio que conta; null = falta enviar
   documentDefinitionName: string;
   required: boolean;
   status: RequirementStatus;
   expiresAt: string | null;
+}
+
+// Periodicidade (item 5.8). Formato da competency e competência exigida (período anterior, data UTC).
+export type RecurrencePeriod = "Monthly" | "Yearly";
+export const COMPETENCY_FORMAT: Record<RecurrencePeriod, string> = { Monthly: "AAAA-MM", Yearly: "AAAA" };
+export function requiredCompetency(period: RecurrencePeriod, now = new Date()): string {
+  const y = now.getUTCFullYear();
+  if (period === "Yearly") return String(y - 1);
+  const m = now.getUTCMonth();                  // 0 = janeiro
+  return m === 0 ? `${y - 1}-12` : `${y}-${String(m).padStart(2, "0")}`;
 }
 export interface PendingSummary {
   pendingCount: number;
@@ -962,9 +1054,10 @@ export interface PendingSummary {
 - **Reprovado aparece como "Pendente"** em `/documents`, igual ao nunca enviado. A diferença é o `documentSubmissionId`: reprovado tem, nunca enviado não. O motivo está em `/status`.
 - `/status` usa status **em inglês**, e `/documents` e `checklist` usam **em português**. O `Pending` de `/status` é mostrado como **"Em análise"** (item 5.7).
 - O `checklist` (rota antiga) ainda devolve `"Pendente"` para o documento aguardando validação (status 1). Só a rota principal já devolve `"Em análise"`.
+- **Nenhuma rota diz se um tipo de documento é periódico** (mensal ou anual), nem qual é a competência exigida. O front só descobre pelo `422 COMPETENCY_REQUIRED`, ou calcula a competência pela regra do item 5.8.
+- **Regra da competência só no `checklist`:** nas rotas novas (`/workflows/{id}/documents`, `pending-summary` e `pending-counts`), um periódico enviado em qualquer competência conta como atendido. Correção pendente no backend (item 5.8).
 - `pending-summary.pendingCount` e `pending-counts.pendingCount` **contam coisas diferentes**, a não ser que o `pending-summary` receba `requireAtention=true`. Sem ele, o primeiro conta tudo que não está "Atendido", inclusive opcionais e documentos em análise. O segundo sempre conta só obrigatórios que a empresa precisa enviar.
 - Nenhuma rota da externa expõe os formatos aceitos e o tamanho máximo de cada tipo de documento.
 - **Não há lista completa de documentos próximos de vencer.** O `pending-summary` dá só a contagem e até 5 nomes, sem data, workflow ou obra. Na rota principal não existe filtro "a vencer": use `approved=true` e filtre por `expiresAt` no front. A janela de "a vencer" é fixa em 30 dias.
-- A lista de workflows não informa se o workflow exige CPF e nome do funcionário.
 - `Idempotency-Key` é aceito, mas ignorado. Um reenvio do mesmo arquivo cai no `409`.
 - E-mail de redefinição de senha é um mock em dev.
