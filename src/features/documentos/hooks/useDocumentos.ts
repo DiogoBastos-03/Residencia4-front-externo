@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { useMockQuery, useStore } from '@/shared/lib';
-import { checklistMock } from '../checklistMock';
+import { chaveDocumento, vinculosWorkflow, type VinculoWorkflow } from '../checklistMock';
 import { enviosChecklistStore } from '../primeiroEnvioMock';
 import type { ItemChecklist, ListaDocumentos } from '../types';
 import { filtroDoStatus } from './useFiltrosDocumentos';
@@ -13,10 +13,10 @@ function carregarDocumentos(itens: readonly ItemChecklist[]): ListaDocumentos {
 
 const VAZIO = carregarDocumentos([]);
 
-function useChecklist() {
+function useChecklist(vinculos: readonly VinculoWorkflow[]) {
   const envios = useStore(enviosChecklistStore);
-  return useMemo(() => checklistMock.map((item): ItemChecklist => {
-    const envio = envios.get(item.documentDefinitionId);
+  return useMemo(() => vinculos.flatMap((v) => v.itens.map((item): ItemChecklist => {
+    const envio = envios.get(chaveDocumento(v.id, item.documentDefinitionId));
     if (!envio) return item;
     return {
       ...item,
@@ -24,16 +24,17 @@ function useChecklist() {
       status: envio.situacao?.status === 'Approved' ? 'Atendido' : 'Em análise',
       expiresAt: null,
     };
-  }), [envios]);
+  })), [envios, vinculos]);
 }
 
-export function useDocumentos() {
-  const itens = useChecklist();
+export function useDocumentos(vinculo: VinculoWorkflow | undefined) {
+  const vinculos = useMemo(() => vinculo ? [vinculo] : [], [vinculo]);
+  const itens = useChecklist(vinculos);
   return useMockQuery('documentos', () => carregarDocumentos(itens), { empty: VAZIO, version: itens });
 }
 
 /** Documentos da empresa com pendência — o contador do item "Documentos" no menu. */
 export function useContadorPendencias() {
-  const itens = useChecklist();
+  const itens = useChecklist(vinculosWorkflow);
   return useMockQuery('contador-pendencias', () => carregarDocumentos(itens).contagem.pendentes, { simulate: false, version: itens });
 }

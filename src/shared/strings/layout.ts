@@ -4,7 +4,7 @@ export const layout = {
   navLabel: 'Navegação principal',
   nav: {
     inicio: 'Início',
-    documentos: 'Documentos',
+    documentos: 'Lista de exigências',
     obras: 'Obras',
     funcionarios: 'Funcionários',
     historico: 'Histórico',

@@ -2,7 +2,7 @@ import { DocumentTextIcon } from '@heroicons/react/24/outline';
 import { formatDate, useStore } from '@/shared/lib';
 import { strings, type StatusKey } from '@/shared/strings';
 import { Badge, Icon, Mono, Table, Tag, type TableColumn } from '@/shared/ui';
-import { exigenciasSemEnvioAnterior } from '../checklistMock';
+import { chaveDocumento, exigenciasSemEnvioAnterior } from '../checklistMock';
 import { enviosChecklistStore } from '../primeiroEnvioMock';
 import type { ItemChecklist, StatusChecklist } from '../types';
 
@@ -56,7 +56,7 @@ const colunas: readonly TableColumn<ItemChecklist>[] = [
   },
 ];
 
-export function TabelaDocumentos({ itens, onEnvio }: { itens: readonly ItemChecklist[]; onEnvio: (item: ItemChecklist) => void }) {
+export function TabelaDocumentos({ vinculoId, itens, onEnvio }: { vinculoId: string; itens: readonly ItemChecklist[]; onEnvio: (item: ItemChecklist) => void }) {
   const envios = useStore(enviosChecklistStore);
   return (
     <Table
@@ -66,11 +66,11 @@ export function TabelaDocumentos({ itens, onEnvio }: { itens: readonly ItemCheck
       rowKey={(item) => item.documentDefinitionId}
       rowClick={false}
       action={{
-        visible: (item) => envios.has(item.documentDefinitionId)
+        visible: (item) => envios.has(chaveDocumento(vinculoId, item.documentDefinitionId))
           || podeRenovar(item)
           || (item.documentSubmissionId === null && exigenciasSemEnvioAnterior.has(item.documentDefinitionId)),
         label: (item) => {
-          if (envios.has(item.documentDefinitionId)) return t.primeiroEnvio.consultar;
+          if (envios.has(chaveDocumento(vinculoId, item.documentDefinitionId))) return t.primeiroEnvio.consultar;
           return podeRenovar(item) ? t.primeiroEnvio.renovar : t.primeiroEnvio.enviar;
         },
         describe: (item) => item.documentDefinitionName,
