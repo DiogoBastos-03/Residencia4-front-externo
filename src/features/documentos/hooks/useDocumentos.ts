@@ -1,40 +1,64 @@
-import { useMemo } from 'react';
-import { useMockQuery, useStore } from '@/shared/lib';
-import { chaveDocumento, vinculosWorkflow, type VinculoWorkflow } from '../checklistMock';
-import { enviosChecklistStore } from '../primeiroEnvioMock';
-import type { ItemChecklist, ListaDocumentos } from '../types';
-import { filtroDoStatus } from './useFiltrosDocumentos';
+import { lerProblema, recursos, useConsulta, type EnterpriseWorkflow } from '@/shared/api';
+import type { DocumentosDoWorkflow, FiltroDocumentos } from '../types';
+import { contarDocumentos, QUERY_DO_FILTRO } from './useFiltrosDocumentos';
 
-function carregarDocumentos(itens: readonly ItemChecklist[]): ListaDocumentos {
-  const contagem = { todos: itens.length, pendentes: 0, analise: 0, aprovados: 0 };
-  for (const item of itens) contagem[filtroDoStatus[item.status]] += 1;
-  return { itens, contagem };
+export type ObraComPendencias = { id: string; nome: string; pendencias: number };
+
+export type ListasDaEmpresa = {
+  /** Obras para o seletor, com o contador de "a enviar" ao lado (item 6.2 do contrato). */
+  obras: ObraComPendencias[];
+  workflows: EnterpriseWorkflow[];
+};
+
+/** GET /constructions + /constructions/pending-counts para o seletor, e /workflows (filtrado pela obra, se houver). */
+export function useListasDaEmpresa(constructionId: string) {
+  return useConsulta(
+    `listas:${constructionId}`,
+    async (): Promise<ListasDaEmpresa> => {
+      const [obras, contagens, workflows] = await Promise.all([
+        recursos.obras(),
+        recursos.pendenciasPorObra(),
+        recursos.workflows(constructionId || undefined),
+      ]);
+      const pendencias = new Map(contagens.map((c) => [c.constructionId, c.pendingCount]));
+      return {
+        obras: obras.map((o) => ({ id: o.constructionId, nome: o.constructionName, pendencias: pendencias.get(o.constructionId) ?? 0 })),
+        workflows,
+      };
+    },
+    { empty: { obras: [], workflows: [] } },
+  );
 }
 
-const VAZIO = carregarDocumentos([]);
-
-function useChecklist(vinculos: readonly VinculoWorkflow[]) {
-  const envios = useStore(enviosChecklistStore);
-  return useMemo(() => vinculos.flatMap((v) => v.itens.map((item): ItemChecklist => {
-    const envio = envios.get(chaveDocumento(v.id, item.documentDefinitionId));
-    if (!envio) return item;
-    return {
-      ...item,
-      documentSubmissionId: envio.documentSubmissionId,
-      status: envio.situacao?.status === 'Approved' ? 'Atendido' : 'Em análise',
-      expiresAt: null,
-    };
-  })), [envios, vinculos]);
+function naoEncontrado(erro: unknown) {
+  return lerProblema(erro)?.status === 404;
 }
 
-export function useDocumentos(vinculo: VinculoWorkflow | undefined) {
-  const vinculos = useMemo(() => vinculo ? [vinculo] : [], [vinculo]);
-  const itens = useChecklist(vinculos);
-  return useMockQuery('documentos', () => carregarDocumentos(itens), { empty: VAZIO, version: itens });
+/**
+ * Documentos de um vínculo (workflow + obra). A aba escolhida vai como filtro da API;
+ * os números das abas saem da lista completa. `null` = vínculo inexistente, encerrado ou de outra empresa.
+ */
+export function useDocumentosDoWorkflow(enterpriseWorkflowId: string, filtro: FiltroDocumentos) {
+  return useConsulta(
+    `documentos:${enterpriseWorkflowId}:${filtro}`,
+    async (): Promise<DocumentosDoWorkflow | null> => {
+      const workflow = (await recursos.workflows()).find((w) => w.enterpriseWorkflowId === enterpriseWorkflowId);
+      if (!workflow) return null;
+      try {
+        const [todos, itens] = await Promise.all([
+          recursos.documentos(enterpriseWorkflowId),
+          recursos.documentos(enterpriseWorkflowId, QUERY_DO_FILTRO[filtro]),
+        ]);
+        return { workflow, itens, contagem: contarDocumentos(todos) };
+      } catch (erro) {
+        if (naoEncontrado(erro)) return null;
+        throw erro;
+      }
+    },
+  );
 }
 
-/** Documentos da empresa com pendência — o contador do item "Documentos" no menu. */
+/** O que a empresa precisa enviar, somado em todas as obras — o contador do item do menu. */
 export function useContadorPendencias() {
-  const itens = useChecklist(vinculosWorkflow);
-  return useMockQuery('contador-pendencias', () => carregarDocumentos(itens).contagem.pendentes, { simulate: false, version: itens });
+  return useConsulta('contador-pendencias', async () => (await recursos.resumo({ requireAtention: true })).pendingCount, { simulate: false });
 }

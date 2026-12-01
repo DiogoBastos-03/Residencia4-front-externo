@@ -5,7 +5,7 @@ import { strings } from '@/shared/strings';
 import { Button, Icon, IconButton, Text } from '@/shared/ui';
 
 const t = strings.pages.envio;
-const ACCEPT = '.pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png';
+const ACCEPT = '.pdf,.jpg,.jpeg,.png,.docx,application/pdf,image/jpeg,image/png,application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 
 type Props = {
   value: ArquivoEscolhido | null;

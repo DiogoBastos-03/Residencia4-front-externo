@@ -1,24 +1,66 @@
-import { useSearchParams } from 'react-router';
-import { metricasDocumentos, precisaAtencao, resumoObra, type Dataset } from '@/entities';
-import { useDatasetQuery } from '@/mocks';
-import { PARAM_ESTADO } from '@/shared/lib';
-import { pendingSummaryMock, pendingSummaryVazio, type PendingSummary } from '../pendingSummaryMock';
+import { datasetStore } from '@/mocks';
+import { recursos, useConsulta, type EnterpriseWorkflow, type PendingSummary, type WorkflowDocument } from '@/shared/api';
 
-function carregarInicio(ds: Dataset, resumo: PendingSummary) {
+export type ItemAtencao = { doc: WorkflowDocument; workflow: EnterpriseWorkflow };
+
+export type ObraInicio = { id: string; nome: string; workflows: number; pendencias: number };
+
+export type Inicio = {
+  metricas: { emDia: number; obrigatorios: number; emAnalise: number; vencidos: number };
+  /** Tudo o que não está "Atendido" (pending-summary sem filtro). */
+  resumo: PendingSummary;
+  atencao: ItemAtencao[];
+  obras: ObraInicio[];
+  /** O histórico ainda não tem rota na API: as últimas atualizações vêm dos dados de exemplo. */
+  eventos: ReturnType<typeof datasetStore.get>['eventos'];
+};
+
+/**
+ * Junta as rotas do Início: /workflows e os /documents de cada um (métricas e, com requireAtention,
+ * o que precisa de atenção), /constructions com /pending-counts (obras) e /pending-summary (vencimentos).
+ */
+async function carregarInicio(): Promise<Inicio> {
+  const [workflows, obras, contagens, resumo] = await Promise.all([
+    recursos.workflows(),
+    recursos.obras(),
+    recursos.pendenciasPorObra(),
+    recursos.resumo(),
+  ]);
+  const [todos, atencao] = await Promise.all([
+    Promise.all(workflows.map((w) => recursos.documentos(w.enterpriseWorkflowId))),
+    Promise.all(workflows.map((w) => recursos.documentos(w.enterpriseWorkflowId, { requireAtention: true }))),
+  ]);
+  const docs = todos.flat();
+  const obrigatorios = docs.filter((d) => d.required);
+  const pendencias = new Map(contagens.map((c) => [c.constructionId, c.pendingCount]));
+
   return {
-    hoje: ds.hoje,
-    metricas: metricasDocumentos(ds),
-    atencao: precisaAtencao(ds),
-    obras: ds.obras.map((o) => resumoObra(ds, o)),
+    metricas: {
+      emDia: obrigatorios.filter((d) => d.status === 'Atendido').length,
+      obrigatorios: obrigatorios.length,
+      emAnalise: docs.filter((d) => d.status === 'Em análise').length,
+      vencidos: docs.filter((d) => d.status === 'Vencido').length,
+    },
     resumo,
-    eventos: ds.eventos.slice(0, 4),
+    atencao: workflows.flatMap((workflow, i) => (atencao[i] ?? []).map((doc) => ({ doc, workflow }))),
+    obras: obras.map((o) => ({
+      id: o.constructionId,
+      nome: o.constructionName,
+      workflows: workflows.filter((w) => w.constructionId === o.constructionId).length,
+      pendencias: pendencias.get(o.constructionId) ?? 0,
+    })),
+    eventos: datasetStore.get().eventos.slice(0, 4),
   };
 }
 
-export type Inicio = ReturnType<typeof carregarInicio>;
+const VAZIO: Inicio = {
+  metricas: { emDia: 0, obrigatorios: 0, emAnalise: 0, vencidos: 0 },
+  resumo: { pendingCount: 0, upcomingExpirationCount: 0, nextExpiringDocumentNames: [] },
+  atencao: [],
+  obras: [],
+  eventos: [],
+};
 
 export function useInicio() {
-  const [params] = useSearchParams();
-  const resumo = params.get(PARAM_ESTADO) === 'vazio' ? pendingSummaryVazio : pendingSummaryMock;
-  return useDatasetQuery('inicio', (ds) => carregarInicio(ds, resumo));
+  return useConsulta('inicio', carregarInicio, { empty: VAZIO });
 }

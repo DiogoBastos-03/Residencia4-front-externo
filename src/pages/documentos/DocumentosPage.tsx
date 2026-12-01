@@ -1,88 +1,85 @@
 import { useState } from 'react';
 import { DocumentTextIcon, MagnifyingGlassIcon } from '@heroicons/react/24/outline';
-import { useNavigate, useParams, useSearchParams } from 'react-router';
-import { DocumentoDrawer, filtrarLinhas, PrimeiroEnvioDrawer, TabelaDocumentos, useDocumentos, useFiltrosDocumentos, type FiltroDocumentos, type ItemChecklist } from '@/features/documentos';
-import { obrasDaEmpresa, vinculosWorkflow, type VinculoWorkflow } from '@/features/documentos/checklistMock';
-import { focarDepois, paths, useMockQuery, useDocumentTitle } from '@/shared/lib';
+import { useSearchParams } from 'react-router';
+import {
+  buscarPorNome,
+  EnvioDrawer,
+  TabelaDocumentos,
+  useDocumentosDoWorkflow,
+  useFiltrosDocumentos,
+  useListasDaEmpresa,
+  type FiltroDocumentos,
+} from '@/features/documentos';
+import type { EnterpriseWorkflow, WorkflowDocument } from '@/shared/api';
+import { formatDate, paths, useDocumentTitle } from '@/shared/lib';
 import { strings } from '@/shared/strings';
-import { AsyncContent, Button, ButtonLink, Select, Table, EmptyState, FilterBar, PageHeader, SearchInput, Skeleton, SkeletonTable, Stack } from '@/shared/ui';
+import {
+  AsyncContent,
+  Button,
+  ButtonLink,
+  EmptyState,
+  FilterBar,
+  PageHeader,
+  SearchInput,
+  Select,
+  Skeleton,
+  SkeletonTable,
+  Stack,
+  Table,
+} from '@/shared/ui';
 
 const t = strings.pages.documentos;
 
-function lerExemplo(valor: string | null): 'valido' | 'invalido' | null {
-  return valor === 'valido' || valor === 'invalido' ? valor : null;
-}
-
 export function DocumentosPage() {
   useDocumentTitle(t.title);
-  const { id } = useParams();
-  const [params, setParams] = useSearchParams();
-  const navigate = useNavigate();
+  const [params] = useSearchParams();
   const listaId = params.get('lista');
-  const vinculo = vinculosWorkflow.find((v) => v.id === listaId);
-  const retorno = new URLSearchParams(params);
-  for (const chave of ['lista', 'busca', 'filtro', 'acao', 'exemplo']) retorno.delete(chave);
-  const voltar = retorno.size ? `${paths.documentos}?${retorno}` : paths.documentos;
+  // Volta às listas mantendo só a obra escolhida.
+  const obra = params.get('obra');
+  const voltar = obra ? `${paths.documentos}?obra=${obra}` : paths.documentos;
 
-  function fechar() {
-    const p = new URLSearchParams(params);
-    p.delete('acao');
-    p.delete('exemplo');
-    const qs = p.toString();
-    navigate(`${paths.documentos}${qs ? `?${qs}` : ''}`);
-    if (id) focarDepois(`a[href^="${paths.documento(id)}"]`);
-  }
-
-  function trocarModo(enviar: boolean) {
-    setParams(
-      (atual) => {
-        const p = new URLSearchParams(atual);
-        if (enviar) p.set('acao', 'enviar');
-        else p.delete('acao');
-        return p;
-      },
-      { replace: true },
-    );
-  }
-
-  return (
-    <Stack>
-      {listaId === null ? <ListasWorkflow /> : vinculo ? (
-        <ChecklistWorkflow key={vinculo.id} vinculo={vinculo} voltar={voltar} />
-      ) : (
-        <Stack>
-          <PageHeader title={t.title} />
-          <EmptyState icon={DocumentTextIcon} title="Lista não encontrada" description="Este vínculo não está disponível para a empresa." action={<ButtonLink to={voltar}>Voltar às listas</ButtonLink>} />
-        </Stack>
-      )}
-      <DocumentoDrawer id={id} enviar={params.get('acao') === 'enviar'} exemplo={lerExemplo(params.get('exemplo'))} onClose={fechar} onModo={trocarModo} />
-    </Stack>
-  );
+  return listaId ? <DocumentosDoWorkflow key={listaId} enterpriseWorkflowId={listaId} voltar={voltar} /> : <ListasDaEmpresa />;
 }
 
-function ChecklistWorkflow({ vinculo, voltar }: { vinculo: VinculoWorkflow; voltar: string }) {
-  const [params] = useSearchParams();
-  const query = useDocumentos(vinculo);
+function DocumentosDoWorkflow({ enterpriseWorkflowId, voltar }: { enterpriseWorkflowId: string; voltar: string }) {
   const { filtro, busca, atualizar } = useFiltrosDocumentos();
-  const [itemEnvio, setItemEnvio] = useState<ItemChecklist | null>(null);
+  const query = useDocumentosDoWorkflow(enterpriseWorkflowId, filtro);
+  const [itemEnvio, setItemEnvio] = useState<WorkflowDocument | null>(null);
+  const dados = query.data;
 
   return (
     <Stack>
-      <ButtonLink to={voltar} size="sm" className="self-start">Voltar às listas</ButtonLink>
-      <PageHeader title={vinculo.workflow} subtitle={obrasDaEmpresa.find((o) => o.id === vinculo.obraId)?.nome} />
+      <PageHeader
+        level="subpage"
+        back={{ to: voltar, label: t.voltarListas }}
+        title={dados?.workflow.workflowName ?? t.title}
+        subtitle={dados?.workflow.constructionName}
+      />
       <AsyncContent
         query={query}
         skeleton={
           <Stack>
             <Skeleton className="h-8.5 w-96 max-w-full" />
-            <SkeletonTable rows={6} columns={5} />
+            <SkeletonTable rows={6} columns={4} />
           </Stack>
         }
-        isEmpty={(d) => d.itens.length === 0}
-        empty={<EmptyState icon={DocumentTextIcon} title={t.vazioTitle} description={t.vazioDescription} />}
+        isEmpty={(d) => d === null || d.contagem.todos === 0}
+        empty={
+          dados === null ? (
+            <EmptyState
+              icon={DocumentTextIcon}
+              title={t.listaNaoEncontradaTitle}
+              description={t.listaNaoEncontradaDescription}
+              action={<ButtonLink to={voltar}>{t.voltarListas}</ButtonLink>}
+            />
+          ) : (
+            <EmptyState icon={DocumentTextIcon} title={t.vazioTitle} description={t.vazioDescription} />
+          )
+        }
       >
         {(d) => {
-          const itens = filtrarLinhas(d.itens, filtro, busca);
+          if (!d) return null;
+          const itens = buscarPorNome(d.itens, busca);
           const opcoes: Array<{ value: FiltroDocumentos; label: string; count: number }> = [
             { value: 'todos', label: t.filtros.todos, count: d.contagem.todos },
             { value: 'pendentes', label: t.filtros.pendentes, count: d.contagem.pendentes },
@@ -109,56 +106,68 @@ function ChecklistWorkflow({ vinculo, voltar }: { vinculo: VinculoWorkflow; volt
                   action={<Button onClick={() => atualizar({ filtro: 'todos', busca: '' })}>{t.limparFiltros}</Button>}
                 />
               ) : (
-                <TabelaDocumentos vinculoId={vinculo.id} itens={itens} onEnvio={setItemEnvio} />
+                <TabelaDocumentos itens={itens} onEnvio={setItemEnvio} />
               )}
             </Stack>
           );
         }}
       </AsyncContent>
-      {itemEnvio && (
-        <PrimeiroEnvioDrawer vinculoId={vinculo.id} item={itemEnvio} cenario={params.get('primeiroEnvio')} onClose={() => setItemEnvio(null)} />
-      )}
+      {itemEnvio && <EnvioDrawer enterpriseWorkflowId={enterpriseWorkflowId} item={itemEnvio} onClose={() => setItemEnvio(null)} />}
     </Stack>
   );
 }
 
-function ListasWorkflow() {
+function ListasDaEmpresa() {
   const [params, setParams] = useSearchParams();
   const obra = params.get('obra') ?? '';
-  const query = useMockQuery('listas-exigencias', () => vinculosWorkflow, { empty: [] as readonly VinculoWorkflow[] });
-  function abrir(v: VinculoWorkflow) {
+  const query = useListasDaEmpresa(obra);
+
+  function abrir(w: EnterpriseWorkflow) {
     const destino = new URLSearchParams(params);
-    destino.set('lista', v.id);
+    destino.set('lista', w.enterpriseWorkflowId);
     return `${paths.documentos}?${destino}`;
   }
+
   return (
     <Stack>
-      <PageHeader title={t.title} subtitle="Listas atribuídas à sua empresa." />
-      <label className="grid w-full gap-1 text-label sm:max-w-xs">
-        Obra
-        <Select value={obra} options={[{ value: '', label: 'Todas as obras' }, ...obrasDaEmpresa.map((o) => ({ value: o.id, label: o.nome }))]}
-          onChange={(e) => {
-            const destino = new URLSearchParams(params);
-            if (e.target.value) destino.set('obra', e.target.value);
-            else destino.delete('obra');
-            setParams(destino, { replace: true });
-          }} />
-      </label>
+      <PageHeader title={t.title} subtitle={t.subtitle} />
       <AsyncContent query={query} skeleton={<SkeletonTable rows={2} columns={3} />}>
-        {(listas) => {
-          const linhas = listas.filter((v) => !obra || v.obraId === obra);
-          return linhas.length ? (
-            <Table caption={t.title} rows={linhas} rowKey={(v) => v.id}
-              columns={[
-                { key: 'workflow', header: 'Lista', mobile: 'title', cell: (v) => v.workflow },
-                { key: 'obra', header: 'Obra', cell: (v) => obrasDaEmpresa.find((o) => o.id === v.obraId)?.nome ?? strings.common.emptyValue },
-              ]}
-              action={{ label: () => 'Abrir lista', describe: (v) => v.workflow, to: abrir, emphasis: () => true }} />
-          ) : (
-            <EmptyState icon={DocumentTextIcon} title={listas.length ? 'Nenhuma lista para esta obra' : 'Nenhuma lista atribuída à empresa'}
-              description={listas.length ? 'Selecione outra obra ou todas as obras.' : 'As listas aparecerão aqui quando forem atribuídas.'} />
-          );
-        }}
+        {({ obras, workflows }) => (
+          <Stack>
+            <label className="grid w-full gap-1 text-label sm:max-w-xs">
+              {t.obra}
+              <Select
+                value={obra}
+                options={[{ value: '', label: t.todasObras }, ...obras.map((o) => ({ value: o.id, label: t.obraOpcao(o.nome, o.pendencias) }))]}
+                onChange={(e) => {
+                  const destino = new URLSearchParams(params);
+                  if (e.target.value) destino.set('obra', e.target.value);
+                  else destino.delete('obra');
+                  setParams(destino, { replace: true });
+                }}
+              />
+            </label>
+            {workflows.length ? (
+              <Table
+                caption={t.title}
+                rows={workflows}
+                rowKey={(w) => w.enterpriseWorkflowId}
+                columns={[
+                  { key: 'lista', header: t.colunasListas.lista, mobile: 'title', cell: (w) => w.workflowName },
+                  { key: 'obra', header: t.colunasListas.obra, cell: (w) => w.constructionName },
+                  { key: 'prazo', header: t.colunasListas.prazo, cell: (w) => t.prazo(w.limitExpiresDays, formatDate(w.startDt)) },
+                ]}
+                action={{ label: () => t.abrirLista, describe: (w) => w.workflowName, to: abrir, emphasis: () => true }}
+              />
+            ) : (
+              <EmptyState
+                icon={DocumentTextIcon}
+                title={obra ? t.semListasObraTitle : t.semListasTitle}
+                description={obra ? t.semListasObraDescription : t.semListasDescription}
+              />
+            )}
+          </Stack>
+        )}
       </AsyncContent>
     </Stack>
   );

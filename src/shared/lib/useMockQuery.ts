@@ -5,6 +5,8 @@ export type QueryResult<T> = {
   data: T | undefined;
   isLoading: boolean;
   error: Error | null;
+  /** conexao: o servidor não respondeu (fora do ar, rede, CORS). Sem valor: qualquer outra falha. */
+  errorKind?: 'conexao';
   /** Tenta de novo (usado pelo botão do estado de erro). */
   refetch: () => void;
 };

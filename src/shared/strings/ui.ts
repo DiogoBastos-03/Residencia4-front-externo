@@ -18,7 +18,8 @@ export const ui = {
   },
   errorState: {
     title: 'Não foi possível carregar estas informações',
-    description: 'A conexão com o servidor falhou. Os dados não foram alterados.',
+    description: 'Algo deu errado ao buscar os dados. Os dados não foram alterados.',
+    descriptionConexao: 'A conexão com o servidor falhou. Os dados não foram alterados.',
     retry: 'Tentar de novo',
     compact: 'Não foi possível carregar.',
   },
