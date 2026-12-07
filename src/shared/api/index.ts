@@ -4,7 +4,7 @@ export { sessaoStore, salvarSessao, atualizarSessao, encerrarSessao, acessoExpir
 export * as authApi from './auth';
 export type { RespostaLogin } from './auth';
 export * as portalApi from './portal';
-export { SUBMISSION_STATUS_LABEL } from './portal';
+export { SUBMISSION_STATUS_LABEL, statusDoEnvioDoWorkflow } from './portal';
 export type {
   ConstructionPendingCount,
   EnterpriseConstruction,
@@ -15,6 +15,8 @@ export type {
   SubmissionStatusResponse,
   WorkflowDocument,
   WorkflowDocumentsQuery,
+  WorkflowSubmissionStatus,
+  WorkflowSubmissionSummary,
 } from './portal';
 export { buscar, invalidarConsultas, useConsulta } from './consulta';
 export { recursos } from './recursos';

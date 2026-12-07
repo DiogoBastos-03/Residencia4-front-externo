@@ -45,15 +45,6 @@ export const CATALOGO: ReadonlyArray<{ chave: ChaveGrupoEstado; entradas: readon
     ],
   },
   {
-    chave: 'historico',
-    entradas: [
-      { chave: 'historico', para: paths.historico },
-      { chave: 'historicoVazio', para: comEstado(paths.historico, 'vazio') },
-      { chave: 'historicoCarregando', para: comEstado(paths.historico, 'carregando') },
-      { chave: 'historicoErro', para: comEstado(paths.historico, 'erro') },
-    ],
-  },
-  {
     chave: 'empresa',
     entradas: [
       { chave: 'empresa', para: paths.empresa },

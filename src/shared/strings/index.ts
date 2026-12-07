@@ -9,7 +9,6 @@ import { documentosPage } from './pages/documentos';
 import { empresaPage } from './pages/empresa';
 import { envioPage } from './pages/envio';
 import { estadosPage } from './pages/estados';
-import { historicoPage } from './pages/historico';
 import { inicioPage } from './pages/inicio';
 import { naoEncontradaPage } from './pages/naoEncontrada';
 import { obrasPage } from './pages/obras';
@@ -33,7 +32,6 @@ export const strings = {
     documentos: documentosPage,
     envio: envioPage,
     obras: obrasPage,
-    historico: historicoPage,
     empresa: empresaPage,
     estados: estadosPage,
   },

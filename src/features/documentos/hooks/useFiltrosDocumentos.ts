@@ -15,16 +15,17 @@ export const QUERY_DO_FILTRO: Record<FiltroDocumentos, WorkflowDocumentsQuery> =
 
 export function acaoDoDocumento(doc: WorkflowDocument): AcaoDocumento {
   if (doc.status === 'Vencido') return doc.documentSubmissionId ? 'substituir' : null;
+  if (doc.status === 'Rejeitado' || doc.status === 'Revisão solicitada') return 'substituir';
   if (doc.status !== 'Pendente') return null;
   return doc.documentSubmissionId ? 'substituir' : 'enviar';
 }
 
 /** Mesma regra dos filtros da API, para os números das abas saírem da lista completa. */
 function emFiltro(doc: WorkflowDocument, filtro: Exclude<FiltroDocumentos, 'todos'>): boolean {
-  if (filtro === 'analise') return doc.status === 'Em análise';
+  if (filtro === 'analise') return doc.status === 'Em análise' || doc.status === 'Revisão solicitada';
   if (filtro === 'aprovados') return doc.status === 'Atendido';
   // requireAtention: obrigatório nunca enviado, ou qualquer reprovado ou vencido.
-  if (doc.status === 'Vencido') return true;
+  if (doc.status === 'Vencido' || doc.status === 'Rejeitado') return true;
   return doc.status === 'Pendente' && (doc.documentSubmissionId !== null || doc.required);
 }
 

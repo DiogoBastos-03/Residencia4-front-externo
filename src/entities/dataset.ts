@@ -2,7 +2,6 @@ import type { IsoDate } from './common';
 import type { DocumentoEmpresa } from './documento';
 import type { Empresa } from './empresa';
 import type { ArquivoFuncionario, Funcionario, Remessa } from './funcionario';
-import type { EventoHistorico } from './historico';
 import type { ListaExigencias, TipoDocumento } from './lista';
 import type { Obra } from './obra';
 
@@ -19,5 +18,4 @@ export type Dataset = {
   funcionarios: readonly Funcionario[];
   arquivos: readonly ArquivoFuncionario[];
   remessas: readonly Remessa[];
-  eventos: readonly EventoHistorico[];
 };

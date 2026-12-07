@@ -1,6 +1,6 @@
 import type { Dataset } from '@/entities';
 import { createStore } from '@/shared/lib';
-import { AGORA, arquivos, documentos, empresa, eventos, funcionarios, HOJE, listas, obras, remessas, tiposDocumento } from './dados';
+import { AGORA, arquivos, documentos, empresa, funcionarios, HOJE, listas, obras, remessas, tiposDocumento } from './dados';
 
 const dataset: Dataset = {
   hoje: HOJE,
@@ -13,7 +13,6 @@ const dataset: Dataset = {
   funcionarios,
   arquivos,
   remessas,
-  eventos,
 };
 
 /** Dados vivos da sessão: envios, remessas e edições alteram esta store. Somem no F5, de propósito. */

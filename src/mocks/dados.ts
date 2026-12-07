@@ -2,7 +2,6 @@ import type {
   ArquivoFuncionario,
   DocumentoEmpresa,
   Empresa,
-  EventoHistorico,
   Funcionario,
   ListaExigencias,
   Obra,
@@ -318,34 +317,3 @@ export const arquivos: readonly ArquivoFuncionario[] = funcionarios.flatMap((f) 
     };
   }),
 );
-
-const voce = { kind: 'voce' } as const;
-const jn = (nome: string) => ({ kind: 'jotanunes', nome }) as const;
-
-/** Histórico dos últimos 12 meses: 11 envios, 9 decisões e 4 exigências. Mais recente primeiro. */
-export const eventos: readonly EventoHistorico[] = [
-  { id: 'ev-pgr', quando: '2026-09-16T08:42', acao: 'documentoEnviado', item: 'PGR – Programa de Gerenciamento de Riscos', por: voce },
-  { id: 'ev-apolice', quando: '2026-09-15T17:10', acao: 'documentoEnviado', item: 'Apólice de Seguro de Responsabilidade Civil', por: voce },
-  { id: 'ev-aso-wellington', quando: '2026-09-13T14:26', acao: 'documentoReprovado', item: 'ASO — Wellington Duarte', por: jn(RODRIGO) },
-  { id: 'ev-remessa', quando: ENVIO_REMESSA, acao: 'remessaEnviada', item: 'Remessa com 8 funcionários', por: voce },
-  { id: 'ev-seg-mirante', quando: '2026-09-02T11:47', acao: 'novaExigencia', item: 'Segurança do trabalho em obra · Residencial Mirante do Parque', por: jn(CAMILA) },
-  { id: 'ev-reserva', quando: '2026-09-01T14:30', acao: 'obraVinculada', item: 'Reserva das Águas', por: jn(CAMILA) },
-  { id: 'ev-cnd-aprovada', quando: '2026-08-25T16:20', acao: 'documentoAprovado', item: 'Certidão Negativa de Débitos Federais', por: jn(MARINA) },
-  { id: 'ev-cnd-envio', quando: '2026-08-25T09:10', acao: 'documentoEnviado', item: 'Certidão Negativa de Débitos Federais', por: voce },
-  { id: 'ev-cnd-v1-reprovada', quando: '2026-08-19T10:00', acao: 'documentoReprovado', item: 'Certidão Negativa de Débitos Federais', por: jn(MARINA) },
-  { id: 'ev-cnd-v1-envio', quando: '2026-08-18T14:05', acao: 'documentoEnviado', item: 'Certidão Negativa de Débitos Federais', por: voce },
-  { id: 'ev-cndt-aprovada', quando: '2026-04-02T11:05', acao: 'documentoAprovado', item: 'Certidão Negativa de Débitos Trabalhistas', por: jn(CAMILA) },
-  { id: 'ev-cndt-envio', quando: '2026-04-01T10:30', acao: 'documentoEnviado', item: 'Certidão Negativa de Débitos Trabalhistas', por: voce },
-  { id: 'ev-fgts-aprovada', quando: '2026-03-13T09:15', acao: 'documentoAprovado', item: 'Certidão de Regularidade do FGTS', por: jn(MARINA) },
-  { id: 'ev-fgts-envio', quando: '2026-03-12T15:40', acao: 'documentoEnviado', item: 'Certidão de Regularidade do FGTS', por: voce },
-  { id: 'ev-jardins', quando: '2026-03-02T10:15', acao: 'obraVinculada', item: 'Edifício Jardins da Torre', por: jn(CAMILA) },
-  { id: 'ev-atestado-aprovado', quando: '2026-02-20T15:32', acao: 'documentoAprovado', item: 'Atestado de Capacidade Técnica', por: jn(MARINA) },
-  { id: 'ev-atestado-envio', quando: '2026-02-18T11:20', acao: 'documentoEnviado', item: 'Atestado de Capacidade Técnica', por: voce },
-  { id: 'ev-crea-aprovado', quando: '2026-01-21T11:00', acao: 'documentoAprovado', item: 'Certidão de Registro no CREA', por: jn(MARINA) },
-  { id: 'ev-crea-envio', quando: '2026-01-20T09:20', acao: 'documentoEnviado', item: 'Certidão de Registro no CREA', por: voce },
-  { id: 'ev-cartao-aprovado', quando: '2026-01-12T10:40', acao: 'documentoAprovado', item: 'Cartão CNPJ', por: jn(MARINA) },
-  { id: 'ev-contrato-aprovado', quando: '2026-01-12T10:30', acao: 'documentoAprovado', item: 'Contrato Social consolidado', por: jn(MARINA) },
-  { id: 'ev-cartao-envio', quando: '2026-01-10T10:12', acao: 'documentoEnviado', item: 'Cartão CNPJ', por: voce },
-  { id: 'ev-contrato-envio', quando: '2026-01-10T10:05', acao: 'documentoEnviado', item: 'Contrato Social consolidado', por: voce },
-  { id: 'ev-mirante', quando: '2026-01-10T08:05', acao: 'obraVinculada', item: 'Residencial Mirante do Parque', por: jn(CAMILA) },
-];

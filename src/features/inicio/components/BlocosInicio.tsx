@@ -1,7 +1,7 @@
 import { ArrowUpTrayIcon, ChevronRightIcon } from '@heroicons/react/24/outline';
 import { formatDate, paths } from '@/shared/lib';
 import { strings } from '@/shared/strings';
-import { Badge, Block, BlockRow, BlockRowLink, ButtonLink, Icon, Mono, Text } from '@/shared/ui';
+import { Badge, Block, BlockRow, BlockRowLink, ButtonLink, Icon, Text } from '@/shared/ui';
 import type { Inicio, ItemAtencao } from '../hooks/useInicio';
 
 const t = strings.pages.inicio;
@@ -15,7 +15,7 @@ function linkVer(to: string, label: string) {
   );
 }
 
-/** Vencido → renovar; "Pendente" com envio = reprovado → reenviar; sem envio → enviar. */
+/** Vencido → renovar; "Rejeitado" (ou "Pendente" com envio) → reenviar; sem envio → enviar. */
 function textoAtencao({ doc, workflow }: ItemAtencao) {
   const acao = doc.status === 'Vencido' ? 'renovar' : doc.documentSubmissionId ? 'reenviar' : 'enviar';
   const situacao =
@@ -54,7 +54,7 @@ export function BlocoAtencao({ atencao }: { atencao: Inicio['atencao'] }) {
                     {detalhe}
                   </Text>
                 </div>
-                <Badge status={item.doc.status === 'Vencido' ? 'vencido' : 'pendente'} />
+                <Badge status={item.doc.status === 'Vencido' ? 'vencido' : item.doc.status === 'Rejeitado' ? 'reprovado' : 'pendente'}>{item.doc.status}</Badge>
                 <ButtonLink to={para} size="sm" icon={ArrowUpTrayIcon} aria-label={`${strings.dominio.acoes[acao]} — ${titulo}`}>
                   {strings.dominio.acoes[acao]}
                 </ButtonLink>
@@ -110,34 +110,6 @@ export function BlocoVencimentos({ resumo }: { resumo: Inicio['resumo'] }) {
           {resumo.nextExpiringDocumentNames.map((nome, indice) => (
             <BlockRow as="li" key={`${nome}-${indice}`}>
               <p className="text-body">{nome}</p>
-            </BlockRow>
-          ))}
-        </ul>
-      )}
-    </Block>
-  );
-}
-
-export function BlocoAtualizacoes({ eventos }: { eventos: Inicio['eventos'] }) {
-  return (
-    <Block title={t.atualizacoes.title} action={linkVer(paths.historico, t.atualizacoes.verHistorico)}>
-      {eventos.length === 0 ? (
-        <Text size="support" tone="muted" className="px-4 py-6">
-          {t.atualizacoes.vazio}
-        </Text>
-      ) : (
-        <ul>
-          {eventos.map((e) => (
-            <BlockRow as="li" key={e.id} className="items-start">
-              <Mono className="w-22 flex-none pt-0.5 text-label text-ink-4">{formatDate(e.quando)}</Mono>
-              <div className="min-w-0 flex-1">
-                <p className="text-body">{e.item}</p>
-                <Text size="support" tone="muted" className="mt-0.5">
-                  {strings.pages.historico.acoes[e.acao]}
-                  {strings.dominio.separador}
-                  {e.por.kind === 'voce' ? strings.common.voce : strings.dominio.daJotaNunes(e.por.nome)}
-                </Text>
-              </div>
             </BlockRow>
           ))}
         </ul>

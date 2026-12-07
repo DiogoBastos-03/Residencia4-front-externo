@@ -1,3 +1,4 @@
+import type { StatusKey } from '@/shared/strings';
 import { api } from './client';
 
 /** Rotas do portal (obras, workflows e envios) — contrato em api-contract.md. */
@@ -32,8 +33,35 @@ export type EnterpriseWorkflow = {
   endDt: string | null;
 };
 
-/** "Pendente" é a falta do documento (nunca enviado ou reprovado); o `Pending` do backend chega como "Em análise". */
-export type RequirementStatus = 'Pendente' | 'Em análise' | 'Atendido' | 'Vencido';
+/**
+ * "Pendente" é a falta do documento (nunca enviado); o `Pending` do backend chega como "Em análise".
+ * "Revisão solicitada" aguarda a análise da Jotanunes; "Rejeitado" foi reprovado e precisa ser substituído.
+ */
+export type RequirementStatus = 'Pendente' | 'Em análise' | 'Revisão solicitada' | 'Rejeitado' | 'Atendido' | 'Vencido';
+
+const REQUIREMENT_STATUS: readonly RequirementStatus[] = ['Pendente', 'Em análise', 'Revisão solicitada', 'Rejeitado', 'Atendido', 'Vencido'];
+
+function chaveStatus(texto: string) {
+  return texto.normalize('NFD').replace(/[̀-ͯ]/g, '').trim().toLowerCase();
+}
+
+/** O back pode mandar sem acento ou com outra caixa ("Revisao Solicitada"): a tela usa sempre a grafia daqui. */
+function lerStatus(status: string): RequirementStatus {
+  return REQUIREMENT_STATUS.find((s) => chaveStatus(s) === chaveStatus(status)) ?? (status as RequirementStatus);
+}
+
+/** Situação do envio do workflow inteiro (GET /workflows/{id}/submission). */
+export type WorkflowSubmissionStatus = 'Pendente' | 'Aprovado' | 'Postergado' | 'Rejeitado';
+
+const WORKFLOW_SUBMISSION_STATUS: readonly WorkflowSubmissionStatus[] = ['Pendente', 'Aprovado', 'Postergado', 'Rejeitado'];
+
+export type WorkflowSubmissionSummary = {
+  /** `null` = nada enviado ainda neste vínculo (status vem "Pendente"). */
+  workflowSubmissionId: string | null;
+  status: WorkflowSubmissionStatus;
+  /** ISO. `null` sem envio. */
+  lastSubmittedAt: string | null;
+};
 
 export type WorkflowDocument = {
   documentDefinitionId: string;
@@ -88,9 +116,9 @@ export type PendingSummary = {
 /** Como o front mostra o status de /status (item 5.7). `Approved` vira "Vencido" se passou de expiresAt. */
 export const SUBMISSION_STATUS_LABEL: Record<SubmissionStatus, RequirementStatus> = {
   Pending: 'Em análise',
-  RevisionRequired: 'Em análise',
+  RevisionRequired: 'Revisão solicitada',
   Approved: 'Atendido',
-  Rejected: 'Pendente',
+  Rejected: 'Rejeitado',
   Cancelled: 'Pendente',
 };
 
@@ -116,7 +144,25 @@ export async function listarWorkflows(constructionId?: string): Promise<Enterpri
 
 export async function listarDocumentos(enterpriseWorkflowId: string, query: WorkflowDocumentsQuery = {}): Promise<WorkflowDocument[]> {
   const { data } = await api.get<WorkflowDocument[]>(`/api/v1/workflows/${enterpriseWorkflowId}/documents`, { params: filtros(query) });
-  return data;
+  return data.map((doc) => ({ ...doc, status: lerStatus(doc.status) }));
+}
+
+/**
+ * Badge do envio do workflow. O back manda "Pendente" tanto sem envio quanto com envio
+ * aguardando análise; com envio, a tela mostra "Em análise", como nos documentos.
+ */
+export function statusDoEnvioDoWorkflow(envio: WorkflowSubmissionSummary): StatusKey {
+  if (envio.status === 'Aprovado') return 'aprovado';
+  if (envio.status === 'Rejeitado') return 'reprovado';
+  if (envio.status === 'Postergado') return 'postergado';
+  return envio.workflowSubmissionId ? 'emAnalise' : 'pendente';
+}
+
+/** Envio do workflow. 404 WORKFLOW_NOT_FOUND: vínculo de outra empresa ou encerrado. */
+export async function consultarEnvioDoWorkflow(enterpriseWorkflowId: string): Promise<WorkflowSubmissionSummary> {
+  const { data } = await api.get<WorkflowSubmissionSummary>(`/api/v1/workflows/${enterpriseWorkflowId}/submission`);
+  const status = WORKFLOW_SUBMISSION_STATUS.find((s) => chaveStatus(s) === chaveStatus(data.status)) ?? data.status;
+  return { ...data, status };
 }
 
 export type DadosEnvio = {

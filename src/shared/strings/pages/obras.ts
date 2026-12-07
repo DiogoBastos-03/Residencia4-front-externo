@@ -33,6 +33,9 @@ export const obrasPage = {
         ]
           .filter(Boolean)
           .join(dominio.separador),
+      /** "Último envio em 06/12/2026". */
+      ultimoEnvio: (data: string) => `Último envio em ${data}`,
+      nadaEnviado: 'Nada enviado ainda',
       verDocumentos: 'Ver documentos',
       verDocumentosDescricao: (lista: string) => `Ver documentos de ${lista}`,
       vazio: 'Esta obra ainda não tem lista de exigências atribuída à sua empresa.',

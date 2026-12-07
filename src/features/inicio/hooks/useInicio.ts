@@ -1,4 +1,3 @@
-import { datasetStore } from '@/mocks';
 import { recursos, useConsulta, type EnterpriseWorkflow, type PendingSummary, type WorkflowDocument } from '@/shared/api';
 
 export type ItemAtencao = { doc: WorkflowDocument; workflow: EnterpriseWorkflow };
@@ -11,8 +10,6 @@ export type Inicio = {
   resumo: PendingSummary;
   atencao: ItemAtencao[];
   obras: ObraInicio[];
-  /** O histórico ainda não tem rota na API: as últimas atualizações vêm dos dados de exemplo. */
-  eventos: ReturnType<typeof datasetStore.get>['eventos'];
 };
 
 /**
@@ -38,7 +35,7 @@ async function carregarInicio(): Promise<Inicio> {
     metricas: {
       emDia: obrigatorios.filter((d) => d.status === 'Atendido').length,
       obrigatorios: obrigatorios.length,
-      emAnalise: docs.filter((d) => d.status === 'Em análise').length,
+      emAnalise: docs.filter((d) => d.status === 'Em análise' || d.status === 'Revisão solicitada').length,
       vencidos: docs.filter((d) => d.status === 'Vencido').length,
     },
     resumo,
@@ -49,7 +46,6 @@ async function carregarInicio(): Promise<Inicio> {
       workflows: workflows.filter((w) => w.constructionId === o.constructionId).length,
       pendencias: pendencias.get(o.constructionId) ?? 0,
     })),
-    eventos: datasetStore.get().eventos.slice(0, 4),
   };
 }
 
@@ -58,7 +54,6 @@ const VAZIO: Inicio = {
   resumo: { pendingCount: 0, upcomingExpirationCount: 0, nextExpiringDocumentNames: [] },
   atencao: [],
   obras: [],
-  eventos: [],
 };
 
 export function useInicio() {

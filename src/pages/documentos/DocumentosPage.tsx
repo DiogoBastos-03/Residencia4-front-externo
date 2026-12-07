@@ -10,11 +10,12 @@ import {
   useListasDaEmpresa,
   type FiltroDocumentos,
 } from '@/features/documentos';
-import type { EnterpriseWorkflow, WorkflowDocument } from '@/shared/api';
+import { statusDoEnvioDoWorkflow, type EnterpriseWorkflow, type WorkflowDocument } from '@/shared/api';
 import { formatDate, paths, useDocumentTitle } from '@/shared/lib';
 import { strings } from '@/shared/strings';
 import {
   AsyncContent,
+  Badge,
   Button,
   ButtonLink,
   EmptyState,
@@ -53,6 +54,7 @@ function DocumentosDoWorkflow({ enterpriseWorkflowId, voltar }: { enterpriseWork
         level="subpage"
         back={{ to: voltar, label: t.voltarListas }}
         title={dados?.workflow.workflowName ?? t.title}
+        badges={dados?.envio ? <Badge status={statusDoEnvioDoWorkflow(dados.envio)} /> : undefined}
         subtitle={dados?.workflow.constructionName}
       />
       <AsyncContent
@@ -132,7 +134,7 @@ function ListasDaEmpresa() {
     <Stack>
       <PageHeader title={t.title} subtitle={t.subtitle} />
       <AsyncContent query={query} skeleton={<SkeletonTable rows={2} columns={3} />}>
-        {({ obras, workflows }) => (
+        {({ obras, workflows, envios }) => (
           <Stack>
             <label className="grid w-full gap-1 text-label sm:max-w-xs">
               {t.obra}
@@ -155,6 +157,25 @@ function ListasDaEmpresa() {
                 columns={[
                   { key: 'lista', header: t.colunasListas.lista, mobile: 'title', cell: (w) => w.workflowName },
                   { key: 'obra', header: t.colunasListas.obra, cell: (w) => w.constructionName },
+                  {
+                    key: 'situacao',
+                    header: t.colunasListas.situacao,
+                    mobile: 'badge',
+                    cell: (w) => {
+                      const envio = envios.get(w.enterpriseWorkflowId);
+                      return envio ? <Badge status={statusDoEnvioDoWorkflow(envio)} /> : strings.common.emptyValue;
+                    },
+                  },
+                  {
+                    key: 'ultimoEnvio',
+                    header: t.colunasListas.ultimoEnvio,
+                    nowrap: true,
+                    cell: (w) => {
+                      const envio = envios.get(w.enterpriseWorkflowId);
+                      if (!envio) return strings.common.emptyValue;
+                      return envio.lastSubmittedAt ? formatDate(envio.lastSubmittedAt.slice(0, 10)) : t.nadaEnviado;
+                    },
+                  },
                   { key: 'prazo', header: t.colunasListas.prazo, cell: (w) => t.prazo(w.limitExpiresDays, formatDate(w.startDt)) },
                 ]}
                 action={{ label: () => t.abrirLista, describe: (w) => w.workflowName, to: abrir, emphasis: () => true }}

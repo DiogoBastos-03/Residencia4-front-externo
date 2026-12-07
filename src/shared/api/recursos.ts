@@ -1,5 +1,6 @@
 import { buscar } from './consulta';
 import {
+  consultarEnvioDoWorkflow,
   contarPendenciasPorObra,
   listarDocumentos,
   listarObras,
@@ -23,6 +24,7 @@ export const recursos = {
   workflows: (constructionId?: string) => buscar(`workflows:${constructionId ?? ''}`, () => listarWorkflows(constructionId)),
   documentos: (enterpriseWorkflowId: string, query: WorkflowDocumentsQuery = {}) =>
     buscar(`documentos:${enterpriseWorkflowId}:${filtrosDaChave(query)}`, () => listarDocumentos(enterpriseWorkflowId, query)),
+  envioDoWorkflow: (enterpriseWorkflowId: string) => buscar(`envio:${enterpriseWorkflowId}`, () => consultarEnvioDoWorkflow(enterpriseWorkflowId)),
   resumo: (query: { constructionId?: string; requireAtention?: boolean } = {}) =>
     buscar(`resumo:${query.constructionId ?? ''}:${query.requireAtention ? 'atencao' : ''}`, () => resumoPendencias(query)),
 };

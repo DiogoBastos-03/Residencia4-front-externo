@@ -32,9 +32,4 @@ export const inicioPage = {
     title: 'Vencimentos próximos',
     total: (n: number) => `${n} ${n === 1 ? 'documento' : 'documentos'} nos próximos 30 dias`,
   },
-  atualizacoes: {
-    title: 'Últimas atualizações',
-    verHistorico: 'Ver histórico',
-    vazio: 'Nada aconteceu ainda com a documentação da empresa.',
-  },
 } as const;

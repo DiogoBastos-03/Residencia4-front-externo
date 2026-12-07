@@ -5,6 +5,8 @@
 export const statusLabels = {
   aprovado: 'Aprovado',
   emAnalise: 'Em análise',
+  revisaoSolicitada: 'Revisão solicitada',
+  postergado: 'Postergado',
   pendente: 'Pendente',
   venceEmBreve: 'Vence em breve',
   reprovado: 'Reprovado',

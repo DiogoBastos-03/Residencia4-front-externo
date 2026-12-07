@@ -10,6 +10,8 @@ const t = strings.pages.documentos;
 const badgePorStatus: Record<RequirementStatus, StatusKey> = {
   Pendente: 'pendente',
   'Em análise': 'emAnalise',
+  'Revisão solicitada': 'revisaoSolicitada',
+  Rejeitado: 'reprovado',
   Atendido: 'aprovado',
   Vencido: 'vencido',
 };
@@ -49,7 +51,7 @@ const colunas: readonly TableColumn<WorkflowDocument>[] = [
   },
 ];
 
-/** Documentos de um workflow. Nunca enviado → Enviar; reprovado ou vencido → Substituir; o resto é só leitura. */
+/** Documentos de um workflow. Nunca enviado → Enviar; rejeitado, revisão solicitada ou vencido → Reenviar; o resto é só leitura. */
 export function TabelaDocumentos({ itens, onEnvio }: { itens: readonly WorkflowDocument[]; onEnvio: (item: WorkflowDocument) => void }) {
   return (
     <Table

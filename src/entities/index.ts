@@ -4,8 +4,6 @@ export type { Obra, SituacaoObra } from './obra';
 export type { ItemExigido, ListaExigencias, TipoDocumento } from './lista';
 export type { DocumentoEmpresa, StatusEnvio } from './documento';
 export type { ArquivoFuncionario, Funcionario, Remessa } from './funcionario';
-export type { AcaoEvento, CategoriaEvento, EventoHistorico } from './historico';
-export { CATEGORIA } from './historico';
 export type { Dataset } from './dataset';
 
 export { diasEntre, somarDias, JANELA_VENCIMENTO_DIAS } from './lib/datas';

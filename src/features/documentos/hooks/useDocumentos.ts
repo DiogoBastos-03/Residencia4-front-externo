@@ -1,4 +1,4 @@
-import { lerProblema, recursos, useConsulta, type EnterpriseWorkflow } from '@/shared/api';
+import { lerProblema, recursos, useConsulta, type EnterpriseWorkflow, type WorkflowSubmissionSummary } from '@/shared/api';
 import type { DocumentosDoWorkflow, FiltroDocumentos } from '../types';
 import { contarDocumentos, QUERY_DO_FILTRO } from './useFiltrosDocumentos';
 
@@ -8,9 +8,11 @@ export type ListasDaEmpresa = {
   /** Obras para o seletor, com o contador de "a enviar" ao lado (item 6.2 do contrato). */
   obras: ObraComPendencias[];
   workflows: EnterpriseWorkflow[];
+  /** Envio de cada workflow, por enterpriseWorkflowId. `null` se a rota falhou para ele. */
+  envios: ReadonlyMap<string, WorkflowSubmissionSummary | null>;
 };
 
-/** GET /constructions + /constructions/pending-counts para o seletor, e /workflows (filtrado pela obra, se houver). */
+/** GET /constructions + /constructions/pending-counts para o seletor, /workflows (filtrado pela obra, se houver) e o envio de cada um. */
 export function useListasDaEmpresa(constructionId: string) {
   return useConsulta(
     `listas:${constructionId}`,
@@ -21,12 +23,14 @@ export function useListasDaEmpresa(constructionId: string) {
         recursos.workflows(constructionId || undefined),
       ]);
       const pendencias = new Map(contagens.map((c) => [c.constructionId, c.pendingCount]));
+      const envios = await Promise.all(workflows.map((w) => recursos.envioDoWorkflow(w.enterpriseWorkflowId).catch(() => null)));
       return {
         obras: obras.map((o) => ({ id: o.constructionId, nome: o.constructionName, pendencias: pendencias.get(o.constructionId) ?? 0 })),
         workflows,
+        envios: new Map(workflows.map((w, i) => [w.enterpriseWorkflowId, envios[i] ?? null])),
       };
     },
-    { empty: { obras: [], workflows: [] } },
+    { empty: { obras: [], workflows: [], envios: new Map() } },
   );
 }
 
@@ -45,11 +49,12 @@ export function useDocumentosDoWorkflow(enterpriseWorkflowId: string, filtro: Fi
       const workflow = (await recursos.workflows()).find((w) => w.enterpriseWorkflowId === enterpriseWorkflowId);
       if (!workflow) return null;
       try {
-        const [todos, itens] = await Promise.all([
+        const [todos, itens, envio] = await Promise.all([
           recursos.documentos(enterpriseWorkflowId),
           recursos.documentos(enterpriseWorkflowId, QUERY_DO_FILTRO[filtro]),
+          recursos.envioDoWorkflow(enterpriseWorkflowId).catch(() => null),
         ]);
-        return { workflow, itens, contagem: contarDocumentos(todos) };
+        return { workflow, envio, itens, contagem: contarDocumentos(todos) };
       } catch (erro) {
         if (naoEncontrado(erro)) return null;
         throw erro;

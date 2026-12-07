@@ -6,7 +6,6 @@ export const layout = {
     inicio: 'Início',
     documentos: 'Lista de exigências',
     obras: 'Obras',
-    historico: 'Histórico',
   },
   pendencias: (n: number) => (n === 1 ? '1 documento pendente' : `${n} documentos pendentes`),
   empresaLink: (nome: string) => `Dados da empresa — ${nome}`,

@@ -9,7 +9,6 @@ export const paths = {
   workflow: (id: string) => `/listas-de-exigencias?lista=${id}`,
   obras: '/obras',
   obra: (id: string) => `/obras/${id}`,
-  historico: '/historico',
   empresa: '/dados-da-empresa',
   estados: '/_estados',
   componentes: '/_componentes',

@@ -1,4 +1,4 @@
-import { recursos, useConsulta, type RequirementStatus } from '@/shared/api';
+import { recursos, useConsulta, type RequirementStatus, type WorkflowSubmissionSummary } from '@/shared/api';
 
 export type ResumoObra = {
   id: string;
@@ -32,6 +32,8 @@ export type WorkflowDaObra = {
   nome: string;
   obrigatorios: number;
   opcionais: number;
+  /** Envio do workflow inteiro. `null` se a rota falhou: a lista aparece sem a situação. */
+  envio: WorkflowSubmissionSummary | null;
 };
 
 export type FichaObra = ResumoObra & {
@@ -45,13 +47,22 @@ async function carregarObra(id: string): Promise<FichaObra | null> {
   const [obras, contagens, workflows] = await Promise.all([recursos.obras(), recursos.pendenciasPorObra(), recursos.workflows(id)]);
   const obra = obras.find((o) => o.constructionId === id);
   if (!obra) return null;
-  const documentos = await Promise.all(workflows.map((w) => recursos.documentos(w.enterpriseWorkflowId)));
+  const [documentos, envios] = await Promise.all([
+    Promise.all(workflows.map((w) => recursos.documentos(w.enterpriseWorkflowId))),
+    Promise.all(workflows.map((w) => recursos.envioDoWorkflow(w.enterpriseWorkflowId).catch(() => null))),
+  ]);
   const listas = workflows.map((w, i) => {
     const obrigatorios = documentos[i]?.filter((d) => d.required).length ?? 0;
-    return { id: w.enterpriseWorkflowId, nome: w.workflowName, obrigatorios, opcionais: (documentos[i]?.length ?? 0) - obrigatorios };
+    return {
+      id: w.enterpriseWorkflowId,
+      nome: w.workflowName,
+      obrigatorios,
+      opcionais: (documentos[i]?.length ?? 0) - obrigatorios,
+      envio: envios[i] ?? null,
+    };
   });
   // Mesma regra do pending-counts: obrigatório nunca enviado, reprovado ou vencido.
-  const pendentes = documentos.flat().filter((d) => d.required && (d.status === 'Pendente' || d.status === 'Vencido'));
+  const pendentes = documentos.flat().filter((d) => d.required && (d.status === 'Pendente' || d.status === 'Rejeitado' || d.status === 'Vencido'));
   return {
     id: obra.constructionId,
     nome: obra.constructionName,

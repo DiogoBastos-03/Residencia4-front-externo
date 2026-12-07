@@ -1,5 +1,5 @@
 import { format } from 'date-fns';
-import { BlocoAtencao, BlocoAtualizacoes, BlocoObras, BlocoVencimentos, useInicio } from '@/features/inicio';
+import { BlocoAtencao, BlocoObras, BlocoVencimentos, useInicio } from '@/features/inicio';
 import { formatDate, useDocumentTitle } from '@/shared/lib';
 import { strings } from '@/shared/strings';
 import { AsyncContent, Grid, Metric, MetricStrip, PageHeader, SkeletonBlock, SkeletonMetricStrip, Stack } from '@/shared/ui';
@@ -20,7 +20,6 @@ export function InicioPage() {
             <Grid>
               <SkeletonBlock rows={3} />
               <SkeletonBlock rows={3} />
-              <SkeletonBlock rows={4} />
               <SkeletonBlock rows={4} />
             </Grid>
           </Stack>
@@ -43,7 +42,6 @@ export function InicioPage() {
               <BlocoAtencao atencao={d.atencao} />
               <BlocoObras obras={d.obras} />
               <BlocoVencimentos resumo={d.resumo} />
-              <BlocoAtualizacoes eventos={d.eventos} />
             </Grid>
           </Stack>
         )}

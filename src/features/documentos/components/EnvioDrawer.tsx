@@ -32,7 +32,7 @@ function mensagemDoErro(erro: unknown): string {
 }
 
 /**
- * Envio (nunca enviado) ou substituição (reprovado ou vencido) de um documento do workflow.
+ * Envio (nunca enviado) ou reenvio (rejeitado, revisão solicitada ou vencido) de um documento do workflow.
  * Depois do "Recebido", consulta /status para mostrar a situação e recarrega as listas.
  */
 export function EnvioDrawer({ enterpriseWorkflowId, item, onClose }: Props) {
